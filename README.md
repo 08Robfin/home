@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/design/logo.svg" width="180" alt="Home."></p>
 
 # Home.
-
+> This project has been discontinued and is no longer actively developed or maintained.
 A mobile-first app for shared chores, expenses and shopping. Create an account, verify your email and invite the people you live with.
 
 [Open Home](https://home.robfin.no) · [Application source](https://github.com/08Robfin/home/tree/feat/household-app)
