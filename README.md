@@ -1,87 +1,65 @@
-<p align="center"><img src="docs/design/logo.svg" width="180" alt="Home."></p>
+<p align="center"><a href="https://home.robfin.no/"><img src="docs/home/mark.svg" width="94" alt="Open Home"></a></p>
+<h1 align="center">Home.</h1>
+<p align="center">Share chores, split bills and keep track of the household fund with the people you live with.</p>
+<p align="center"><strong><a href="https://home.robfin.no/">Open Home →</a></strong> · <a href="#move-in">Get started</a> · <a href="#running-home-yourself">Self-hosting</a></p>
 
-# Home.
-> This project has been discontinued and is no longer actively developed or maintained.
+[![The chore rotation and a kitchen fund with 2,960 kr saved towards a 5,000 kr goal](docs/home/cover.png)](https://home.robfin.no/)
 
-A mobile-first app for shared chores, expenses and shopping. Create an account, verify your email and invite the people you live with.
+## Move in
 
-[Open Home](https://home.robfin.no) · [Application source](https://github.com/08Robfin/home/tree/feat/household-app)
+Create an account, verify your email and start a household. If a flatmate has already invited you, sign up with the address they used and open the invitation. You can switch households without signing out.
 
-![Home on mobile: household overview, shared expenses in dark mode, and shopping](docs/screenshots/overview.jpg)
+On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**. Open **More** for the shared fund, house rules and settings. On a computer, use the sidebar.
 
-*Real screens from the working app, captured with a separate demo household.*
+<p align="center">
+  <img src="docs/home/home.png" width="31%" alt="Home showing today's amounts and chores">
+  <img src="docs/home/payments.png" width="31%" alt="Amounts owed to each flatmate and the kitchen fund in dark mode">
+  <img src="docs/home/shopping.png" width="31%" alt="A shared shopping list with quantities and illustrated items">
+</p>
 
-## What works
+## A week at Maple House
 
-| Area | What you can do |
-| --- | --- |
-| Households | Create and switch households, send email invitations, manage roles and transfer ownership |
-| Chores | Assign, rotate and complete chores; request a swap without cluttering the list |
-| Expenses | Split purchases and recurring bills equally, by percentage or fixed amounts; attach private receipts |
-| Repayments | Record partial payments and let the recipient confirm receipt |
-| Shopping | Keep one shared list with quantities and checked items |
-| Accounts | Verified email registration and password reset through Resend |
-| Notifications | Email and per-device push; separate chore/payment lead times and clock times, time zone and optional overdue reminders |
+**Monday is bathroom day.** Alex can see who takes over next. A chore can follow a fixed order or go to someone with a lighter workload. Mark yourself away to hand off eligible chores, or ask a flatmate to swap. In a fixed rotation, an accepted swap can be paid back on a later turn.
 
-The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. Phone pages and menus use vertical scrolling with fixed-scale touch navigation. Household data is private to its members. Home records repayments; it does not move money or connect to a bank.
+**Nora bought groceries.** Split 846 kr three ways and each person’s share is 282 kr. You can also pick participants, enter percentages or set individual amounts. Attach a receipt, set up monthly bills and record partial repayments. The recipient confirms what arrived.
 
-![Light and dark appearances of the real Home mobile app](docs/screenshots/appearance.jpg)
+**The kitchen needs supplies.** Set a savings goal and a weekly or monthly contribution plan. The jar shows the recorded balance against the goal. Only the fund holder records money in and out or confirms contributions. Marking a contribution as sent leaves the balance unchanged until confirmation.
 
-<details>
-<summary><strong>Chores, expense splitting and more screenshots</strong></summary>
+**Someone used the last of the coffee.** Add it to the shared list with a quantity. Everyone can check off purchases, clear checked items and add house rules for the next person who moves in.
 
-![Recurring chores and the percentage split preview](docs/screenshots/expenses.jpg)
+<p align="center">
+  <img src="docs/home/chores.png" width="31%" alt="Recurring chores with the next residents in rotation">
+  <img src="docs/home/fund.png" width="31%" alt="Kitchen fund with a coin jar and monthly contributions">
+  <img src="docs/home/rules.png" width="31%" alt="House rules for quiet hours, shelves and guests">
+</p>
 
-[All screen captures and their provenance](docs/screenshots/README.md) · [Household switcher](docs/screenshots/mobile-households-light.jpg)
+All screenshots come from a [demo household](docs/home/README.md).
 
-</details>
+## Payments and privacy
 
-## Get started
+Home records payments in Norwegian kroner. It does not hold funds or transfer money. The Vipps shortcut opens the app without filling in the amount or recipient. Check both in Vipps before paying, then return to Home to record the payment.
 
-Open [home.robfin.no](https://home.robfin.no), register and verify your email. Create a household or accept an invitation sent to the same address. Use Settings to invite residents and choose reminders. Appearance is available in More and Settings.
+Records and receipts are shared with members of the relevant household. Members can export their household records. Home needs a connection to load private data and save changes.
 
-On iPhone, use Safari → Share → Add to Home Screen. Android and desktop browsers offer their own install option. Changes require connectivity; private records are not cached for offline access.
+## Install on your phone
 
-## Development
+On iPhone, use Safari → Share → Add to Home Screen. Keep **Open as Web App** enabled if shown. On Android, choose **Install app** or **Add to Home screen** in the browser menu.
 
-The deployed application source is on `feat/household-app`. PR #1 was closed without merging at the maintainer’s request. This main page contains current documentation and screenshots.
+Choose light, dark or system appearance. Under **Settings → Notifications**, set separate schedules for chores and payments. Devices with push enabled receive updates for chores, expenses, the fund, shopping and house rules by default. Turn categories off individually. Notification text hides names and amounts unless you enable details. Delivery and badge support depend on the device. [iPhone checklist](docs/SAFARI.md)
 
-Requires Node.js 24+. No runtime npm dependencies or frontend build step.
+## Running Home yourself
+
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `2272413` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
 cd home
+node --test tests/*.test.mjs
 node backend/server.mjs
 ```
 
-Open `http://localhost:3000`. Development data goes into ignored `data/home.sqlite`. Starting the web app alone does not send email.
+Use Node.js 24 or later. Open [localhost:3000](http://localhost:3000). Home uses SQLite and browser JavaScript with no frontend build step. The web process alone does not deliver verification emails. For a full installation, configure the separate worker and a verified sender. Review the [operations guide](docs/OPERATIONS.md) before updating a running instance.
 
-```sh
-node --test tests/*.test.mjs
-```
+[Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Contributor guide](CONTRIBUTING.md)
 
-Automated checks cover authentication, tenant isolation, invitations, exact allocations, repayments, receipts, recurrence, shopping, CSRF, reminder timing, DST, subscription isolation, encryption and delivery retries. Provider calls are mocked. A separate approved live Gmail smoke test verified delivery and link behavior; its temporary accounts and records were removed.
-
-## Running it yourself
-
-Node.js 24 and SQLite run in a dedicated Docker Compose project behind Nginx Proxy Manager. A separate worker sends transactional email through Resend. Only that worker mounts the sending key; credentials stay outside source control and browser code. Daily online backups include records and receipts.
-
-See [operations and recovery](https://github.com/08Robfin/home/blob/feat/household-app/docs/OPERATIONS.md) before deploying.
-
-## Notifications on iPhone
-
-Add Home to your Home Screen from Safari, keep **Open as Web App** enabled if shown, and launch it from the new icon. In **Settings → Notifications**, save your schedule and tap **Enable on this device**. Push requires iOS/iPadOS 16.4+ and your permission. Use **Send test notification** to request permission if needed and send a test through the server. Desktop tests cover the protocol; real iPhone delivery still needs device verification.
-
-![Notification preferences in light and dark mode](docs/screenshots/notifications.jpg)
-
-## Project documents
-
-- [AI handoff and PR integration guide](docs/AI_HANDOFF.md)
-- [Safari Home Screen verification](docs/SAFARI.md)
-- [Product requirements](docs/PRODUCT.md)
-- [Design rules and primary references](docs/DESIGN.md)
-- [Architecture](https://github.com/08Robfin/home/blob/feat/household-app/docs/ARCHITECTURE.md)
-- [Roadmap and remaining work](https://github.com/08Robfin/home/blob/feat/household-app/docs/ROADMAP.md)
-- [Coding-agent instructions](https://github.com/08Robfin/home/blob/feat/household-app/AGENTS.md)
-
-Account/household deletion, offline editing and furniture ownership remain future work. Original SVG concepts are retained under `docs/design` as design history. No public license has been selected.
+This project has been discontinued and is no longer actively developed or maintained. No public license has been selected.
