@@ -7,7 +7,7 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 ## Start here
 
 1. Read the 2026-12-28 entries in `docs/DECISIONS.md`, `docs/DESIGN.md` and `docs/ARCHITECTURE.md`.
-2. Use Node 24 or newer and run `node --test tests/*.test.mjs`. All 39 tests should pass. New behavior is covered in `tests/household.test.mjs`.
+2. Use Node 24 or newer and run `node --test tests/*.test.mjs`. All 40 tests should pass. New behavior is covered in `tests/household.test.mjs`.
 3. Run `node backend/server.mjs` with a throwaway `DATABASE_PATH`. Never use the production database.
 
 ## Where things are
@@ -28,7 +28,8 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 - **Fund balance is the sum of `fund_entries`.** Do not store a balance or edit an entry. Correct mistakes with a reversal.
 - **Only `funds.holder` writes the ledger**, including household owners and administrators. The server enforces it.
 - **Sent is not confirmed.** The payer marks a payment as sent; the recipient confirms it.
-- **Vipps only opens.** `vipps://` carries no amount or recipient. Do not mark anything as paid from that tap.
+- **Vipps numbers are personal data.** `users.vipps` is required in Settings and shown only to members of the same household. Keep it out of push, email, logs, audit entries and the export.
+- **Vipps only opens.** `vipps://` carries no amount or recipient; the payer copies the number from the sheet. Do not mark anything as paid from that tap.
 - **`turn` and `assignee` are different.** `turn` is the rotation slot; `assignee` is who does it now. `owed` holds one repaid turn per accepted swap.
 - **Push text has two versions.** `generic` must never contain names, titles or amounts. `detail` is used only when `notify_details` is on.
 - **A push event belongs in the same transaction** as the change it describes. Give it a stable key so a retry cannot send it twice.

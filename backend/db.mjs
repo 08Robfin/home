@@ -49,7 +49,7 @@ export function openDb(path = process.env.DATABASE_PATH || './data/home.sqlite')
     }
   });
   transaction(db,()=>{
-    const additions={users:{notify_expenses:'INTEGER NOT NULL DEFAULT 1',notify_chores:'INTEGER NOT NULL DEFAULT 1',notify_fund:'INTEGER NOT NULL DEFAULT 1',notify_shopping:'INTEGER NOT NULL DEFAULT 1',notify_house:'INTEGER NOT NULL DEFAULT 1',notify_details:'INTEGER NOT NULL DEFAULT 0'},
+    const additions={users:{notify_expenses:'INTEGER NOT NULL DEFAULT 1',notify_chores:'INTEGER NOT NULL DEFAULT 1',notify_fund:'INTEGER NOT NULL DEFAULT 1',notify_shopping:'INTEGER NOT NULL DEFAULT 1',notify_house:'INTEGER NOT NULL DEFAULT 1',notify_details:'INTEGER NOT NULL DEFAULT 0',vipps:'TEXT'},
       chores:{rotation_mode:"TEXT NOT NULL DEFAULT 'order'",turn:'TEXT',owed:"TEXT NOT NULL DEFAULT '{}'",completed_by:'TEXT',completed_at:'INTEGER'}};
     for(const [table,fields] of Object.entries(additions)){const existing=new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(c=>c.name));for(const [name,definition] of Object.entries(fields))if(!existing.has(name))db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);}
   });

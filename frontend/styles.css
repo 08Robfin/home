@@ -491,6 +491,8 @@ form[data-method="fixed"] .share-amount { display: none; }
 /* Payment sheet */
 .pay-person { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .pay-person p { margin: 0; } .pay-person strong { display: block; font-size: 2rem; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.vipps-number { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--bg); }
+.vipps-number strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .vipps { display: flex; align-items: center; justify-content: center; gap: .35em; min-height: 60px; border-radius: 16px; background: #ff5b24; color: #fff; font-size: 1.1875rem; font-weight: 700; text-decoration: none; }
 .vipps b { font-weight: 850; letter-spacing: -.03em; }
 .vipps:active { opacity: .8; }

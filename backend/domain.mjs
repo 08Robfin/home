@@ -7,6 +7,8 @@ export const hash=v=>createHash('sha256').update(v).digest('hex');
 export const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 export function text(v,max=200) { if(typeof v!=='string'||!v.trim()||v.trim().length>max) fail(`Enter a value of 1–${max} characters.`); return v.trim(); }
 export function email(v) { const s=text(v,254).toLowerCase(); if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s)) fail('Enter a valid email address.'); return s; }
+// Norwegian mobile numbers, stored as eight digits.
+export function vippsNumber(v) { const s=typeof v==='string'?v.replace(/[\s-]/g,'').replace(/^(\+|00)47(?=\d{8}$)/,''):'';if(!/^[49]\d{7}$/.test(s)) fail('Enter your Vipps number: a Norwegian mobile number with 8 digits.'); return s; }
 export function date(v) { if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v||v<'2000-01-01'||v>'2100-12-31') fail('Enter a valid date.'); return v; }
 export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export function addDays(d,n) { const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }

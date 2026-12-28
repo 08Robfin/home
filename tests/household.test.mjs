@@ -89,3 +89,10 @@ test('event pushes reach the right people, stay generic by default and respect e
   const id=(await a('/h/h/chores',{title:'Bins',assignee:'a',due:day,repeat_days:7,rotation:['a','b']})).id;await a(`/h/h/chores/${id}/complete`,{});sent=pushes();assert.deepEqual(sent.map(p=>p.to),['b']);assert.match(sent[0].body,/Bins is yours next/);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM push_outbox WHERE payload LIKE '%@example%'").get().n,0);
 });
+test('Vipps numbers are validated, kept by older clients and visible only inside the household',async t=>{
+  const {a,b,z}=await setup(t);await b('/profile',{name:'B',vipps:'+47 912 34 567'});
+  for(const vipps of ['','12345678','9123456','+46 912 34 567','<b>91234567'])await b('/profile',{name:'B',vipps},400);
+  await b('/profile',{name:'B'});assert.equal((await b('/me')).user.vipps,'91234567');
+  assert.equal((await a('/h/h')).members.find(m=>m.id==='b').vipps,'91234567');
+  assert.doesNotMatch(JSON.stringify([await z('/h/x'),await z('/me'),await a('/h/h/export')]),/91234567/);
+});
