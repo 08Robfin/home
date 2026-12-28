@@ -49,7 +49,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `2272413` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `9a26207` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
