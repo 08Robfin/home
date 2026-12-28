@@ -7,7 +7,9 @@
 
 ## Move in
 
-Create an account, verify your email and start a household. If a flatmate has already invited you, sign up with the address they used and open the invitation. You can switch households without signing out.
+Create an account and verify your email. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
+
+Already in a household? Tap its name to find invitations or switch homes. Owners and admins can open **Invite & manage invitations** to check status, resend an invitation or revoke it.
 
 On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**. Open **More** for the shared fund, house rules and settings. On a computer, use the sidebar.
 
@@ -19,13 +21,15 @@ On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**
 
 ## A week at Maple House
 
-**Monday is bathroom day.** Alex can see who takes over next. A chore can follow a fixed order or go to someone with a lighter workload. Mark yourself away to hand off eligible chores, or ask a flatmate to swap. In a fixed rotation, an accepted swap can be paid back on a later turn.
+**Monday is bathroom day.** Alex can open **Week plan** to see upcoming turns and absences. A chore can follow a fixed order or go to someone with a lighter workload. Mark yourself away to hand off eligible chores, or ask a flatmate to swap. In a fixed rotation, an accepted swap can be paid back on a later turn.
 
-**Nora bought groceries.** Split 846 kr three ways and each person’s share is 282 kr. You can also pick participants, enter percentages or set individual amounts. Attach a receipt, set up monthly bills and record partial repayments. The recipient confirms what arrived.
+**Nora bought groceries.** Split 846 kr three ways and each person’s share is 282 kr. You can also pick participants, enter percentages or set individual amounts. Attach a receipt, set up monthly bills and record partial repayments. Use **Only due now** to leave future expenses out. Partial payments cover the earliest due dates first. Payments stay visible until confirmed. Fully paid expenses move to **Settled**, with receipts still available.
 
 **The kitchen needs supplies.** Set a savings goal and a weekly or monthly contribution plan. The jar shows the recorded balance against the goal. Only the fund holder records money in and out or confirms contributions. Marking a contribution as sent leaves the balance unchanged until confirmation.
 
-**Someone used the last of the coffee.** Add it to the shared list with a quantity. Everyone can check off purchases, clear checked items and add house rules for the next person who moves in.
+**Someone used the last of the coffee.** Add it to the shared list with a quantity. Everyone can check off purchases and undo a change. Write house rules for the next person who moves in.
+
+For chores and expenses, **Auto** chooses an illustration from the description or category. You can also pick one manually. The creator or a household admin can delete a chore. Deleting an active recurring chore stops future repeats and keeps earlier completions.
 
 <p align="center">
   <img src="docs/home/chores.jpg" width="31%" alt="Recurring chores with the next residents in rotation">
@@ -37,9 +41,11 @@ All screenshots use [synthetic demo households](docs/home/README.md).
 
 ## Payments and privacy
 
-Home records payments in Norwegian kroner. It does not hold funds or transfer money. The Vipps shortcut opens the app without filling in the amount or recipient. Check both in Vipps before paying, then return to Home to record the payment.
+Home records payments in Norwegian kroner. It does not hold funds or transfer money. Save your Norwegian mobile number under **Settings → Account** to show it to members of your households when they pay you.
 
-Records and receipts are shared with members of the relevant household. Members can export their household records. Home needs a connection to load private data and save changes.
+On a phone, the shortcut opens Vipps. You can choose to include the recipient’s number in the link. On a computer, scan the QR code if the recipient has saved a number. Home generates the code in your browser. Enter the amount yourself and verify the recipient in Vipps. After paying, return to Home, check the amount and tap **I’ve paid**. The recipient confirms what arrived.
+
+Records and receipts are shared with members of the relevant household. Members can export a date range as JSON, including recurring bill details and optional receipt files. Vipps profile numbers stay out of the export. Home needs a connection to load private data and save changes.
 
 ## Install on your phone
 
@@ -49,7 +55,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `a600330` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through `2d372b7` in PR #2, including partial payments and desktop QR codes. It also has server-only fixes for invitations, contributions, rotation and notification delivery. The week plan, illustration picker, grouped payment history, expanded export and opt-in Vipps recipient link are specific to the hosted version. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
