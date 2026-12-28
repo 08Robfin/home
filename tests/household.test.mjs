@@ -74,6 +74,16 @@ test('paying one person settles every open expense and refuses a stale total',as
   await b('/h/h/pay',{user_id:'a',amount:'50'},409);await b('/h/h/pay',{user_id:'a',amount:'75'});await b('/h/h/pay',{user_id:'a',amount:'75'},409);
   assert.deepEqual((await a('/h/h')).expenses.flatMap(x=>x.settlements.map(s=>[s.status,s.amount])).sort(),[['sent',2500],['sent',5000]]);
 });
+test('paying part of a total covers the oldest due expense first and leaves the rest open',async t=>{
+  const {a,b}=await setup(t);const e={category:'Other',payer:'a',kind:'purchase',method:'equal',participants:[{user_id:'a'},{user_id:'b'}]};
+  await a('/h/h/expenses',{...e,title:'Later',amount:'100',due:addDays(today(),5)});await a('/h/h/expenses',{...e,title:'Sooner',amount:'50',due:today()});
+  await b('/h/h/pay',{user_id:'a',amount:'40',total:'80'},409);await b('/h/h/pay',{user_id:'a',amount:'75.01',total:'75'},400);await b('/h/h/pay',{user_id:'a',amount:'0',total:'75'},400);
+  await b('/h/h/pay',{user_id:'a',amount:'40,50',total:'75'});
+  const sent=async()=>Object.fromEntries((await a('/h/h')).expenses.map(x=>[x.title,x.settlements.map(s=>s.amount)]));
+  assert.deepEqual(await sent(),{Later:[1550],Sooner:[2500]});
+  await b('/h/h/pay',{user_id:'a',amount:'40.50',total:'75'},409);await b('/h/h/pay',{user_id:'a',amount:'10',total:'34.50'});
+  assert.deepEqual(await sent(),{Later:[1550,1000],Sooner:[2500]});
+});
 test('house rules: anyone adds, author or administrator edits, administrators reorder',async t=>{
   const {a,b,c,z}=await setup(t);const one=(await b('/h/h/rules',{title:'Quiet after 23'})).id,two=(await a('/h/h/rules',{title:'No shoes',body:'Use the rack.'})).id;
   await c(`/h/h/rules/${one}/edit`,{title:'Changed'},403);await z(`/h/x/rules/${one}/remove`,{},404);await b(`/h/h/rules/${one}/edit`,{title:'Quiet after 22'});await b(`/h/h/rules/${one}/down`,{},403);await a(`/h/h/rules/${two}/up`,{});

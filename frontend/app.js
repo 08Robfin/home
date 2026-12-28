@@ -97,9 +97,9 @@ const field=(label,name,type='text',value='',extra='')=>`<div class="field"><lab
 const select=(label,name,options,value='',extra='')=>`<div class="field"><label>${label}<select name="${name}" ${extra}>${options.map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label></div>`;
 const memberOptions=()=>data.members.map(m=>({value:m.id,label:m.name}));
 const phoneNumber=n=>n.replace(/^(\d{3})(\d{2})(\d{3})$/,'$1 $2 $3');
-// Vipps documents qr.vipps.no/28/2/01/031/<number>?v=1 as a person's own code. The vipps: scheme hands it straight to the app;
-// if Vipps ever ignores the path, the app still opens. The amount is left out because no such parameter is documented.
-const vippsLink=number=>number?`vipps://qr.vipps.no/28/2/01/031/47${number}?v=1`:'vipps://';
+// Vipps documents qr.vipps.no/28/2/01/031/<number>?v=1 as a person's own code. Scanned on a real phone, the web link opened Vipps
+// on the right person. No amount parameter is documented, so the amount is copied and the sheet says to enter it.
+const vippsLink=number=>number?`https://qr.vipps.no/28/2/01/031/47${number}?v=1`:'vipps://';
 const vippsOf=uid=>data.members.find(m=>m.id===uid)?.vipps;
 const memberName=uid=>data?.members.find(m=>m.id===uid)?.name||'Former member';
 const name=uid=>esc(memberName(uid));
@@ -223,9 +223,23 @@ function fundForm(f){
   modal(f?'Edit fund':'Create fund',`<form data-form="fund" data-id="${f?.id||''}">${field('Name','name','text',f?.name||'House fund','required maxlength="80"')}${f?'':field('In the account now (NOK)','opening','text','0','required inputmode="decimal"')}${field('Goal (NOK, optional)','goal','text',f?.goal?plain(f.goal):'','inputmode="decimal" placeholder="e.g. 10000"')}<label class="check"><input type="checkbox" name="contributions" ${active?'checked':''}>Everyone pays in regularly</label><div class="plan ${active?'':'hidden'}">${field('Amount each (NOK)','common','text',plain(common),'inputmode="decimal"')}<div class="form-grid pair">${field('Every','interval_count','number',f?.interval_count||1,'min="1" max="52" inputmode="numeric"')}${select('Period','interval_unit',[{value:'week',label:'Weeks'},{value:'month',label:'Months'}],f?.interval_unit||'month')}</div>${field('Next payment','next_due','date',f?.active?f.next_due:day())}<fieldset class="participants"><legend>Who pays</legend>${data.members.map(m=>`<div class="participant payer"><label class="check"><input type="checkbox" name="participant" value="${m.id}" ${!f||!f.participants.length||share(m.id)?'checked':''}><span>${esc(m.name)}</span></label><input class="share-value" name="share-${m.id}" aria-label="Amount for ${esc(m.name)}" value="${plain(share(m.id)?.amount||common)}" inputmode="decimal"></div>`).join('')}</fieldset></div><p class="fine muted">${f?'Changes apply from the next payment.':'You hold the account and keep the balance up to date. The others can see it.'}</p>${actions(f?'Save':'Create fund')}</form>`);
 }
 function renderRules(){return heading('House rules','',btn('Add rule','add-rule','','primary'))+`<section class="section">${data.rules.length?`<ol class="rules">${data.rules.map((r,i)=>`<li class="row"><span class="rule-number" aria-hidden="true">${i+1}</span><div class="row-main"><div class="row-title">${esc(r.title)}</div>${r.body?`<p class="rule-body">${esc(r.body)}</p>`:''}</div>${r.created_by===me.user.id||admin()?`<button class="icon-button" type="button" data-action="rule-menu" data-id="${r.id}" aria-label="Actions for ${esc(r.title)}">${icon('more')}</button>`:''}</li>`).join('')}</ol>`:empty('No house rules yet. Add what you have agreed on.','board')}</section>`;}
-// The payment sheet opens Vipps on the person being paid. Nothing is recorded until the payer taps “I’ve paid”.
-function paySheet({uid,amount,title,call,id,part=''}){
-  modal('Pay '+title,`<div class="pay-person">${avatar(uid,'large')}<div><p>You owe ${esc(title)}</p><strong>${kr(amount)}</strong></div></div>${vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${name(uid)}’s Vipps number</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn('Copy','copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${name(uid)} has not added a Vipps number yet.</p>`}<a class="vipps" href="${vippsLink(vippsOf(uid))}" data-action="vipps" data-number="${vippsOf(uid)||''}">Pay with <b>Vipps</b></a>${btn('I’ve paid','paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}"`,'paid-button')}${part}<p class="fine muted pay-note">${name(uid)} confirms in Home. when the money arrives. Then the amount is cleared.</p>${formError}`,'pay-sheet');
+// The payment sheet opens Vipps on the person being paid, with the amount copied. Nothing is recorded until the payer taps “I’ve paid”.
+// Vipps does not report private payments back, so the payer sets the amount here and can correct it afterwards.
+const oreOf=value=>{const m=/^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;};
+let vippsOpened=false;
+function updatePay(){
+  const input=$('.pay-amount input');if(!input)return;
+  const total=Number(input.dataset.total),amount=oreOf(input.value),valid=amount>0&&amount<=total,paid=$('.paid-button');
+  $('.pay-left').textContent=!amount?'Enter an amount with at most two decimals.':!valid?'That is more than you owe. The most you can register is '+kr(total)+'.':amount<total?kr(total-amount)+' will still be left to pay.':'This pays everything you owe.';
+  input.setAttribute('aria-invalid',String(!valid));paid.disabled=!valid;if(valid){paid.dataset.amount=plain(amount);const now=$('.pay-now');if(now)now.textContent=kr(amount);}
+}
+function backFromVipps(){
+  if(!vippsOpened)return;vippsOpened=false;const label=$('.pay-amount .pay-label');if(!label)return;
+  label.textContent='How much did you pay?';notify('Check the amount, then tap “I’ve paid”.');
+}
+function paySheet({uid,amount,title,call,id}){
+  vippsOpened=false;
+  modal('Pay '+title,`<div class="pay-person">${avatar(uid,'large')}<div><p>You owe ${esc(title)}</p><strong>${kr(amount)}</strong></div></div>${call==='due'?'':`<div class="field pay-amount"><label><span class="pay-label">Amount to pay (NOK)</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" value="${plain(amount)}" data-total="${amount}" aria-describedby="pay-left"></label><p id="pay-left" class="fine muted pay-left" aria-live="polite"></p></div>`}${vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${name(uid)}’s Vipps number</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn('Copy','copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${name(uid)} has not added a Vipps number yet.</p>`}<a class="vipps" href="${vippsLink(vippsOf(uid))}" data-action="vipps" data-number="${vippsOf(uid)||''}">Pay with <b>Vipps</b></a>${vippsOf(uid)?`<p class="fine muted pay-note vipps-help">Vipps opens on ${name(uid)}. Enter <b class="pay-now">${kr(amount)}</b> there. The amount is copied so you can paste it.</p>`:''}${btn('I’ve paid','paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}" data-total="${plain(amount)}"`,'paid-button')}<p class="fine muted pay-note">${name(uid)} confirms in Home. when the money arrives. Then the amount is cleared.</p>${formError}`,'pay-sheet');updatePay();
 }
 function choreForm(c){
   const repeats=[0,1,2,3,7,14,28];if(c&&!repeats.includes(c.repeat_days))repeats.push(c.repeat_days);
@@ -295,12 +309,11 @@ document.addEventListener('submit',async event=>{
     if(type==='rule')await api(`/h/${household}/rules${form.dataset.id?'/'+form.dataset.id+'/edit':''}`,values);
     if(type==='away')await api(`/h/${household}/away`,{...values,user_id:form.dataset.id});
     if(type==='expense')await api(`/h/${household}/expenses`,{...values,participants:expenseParticipants(form),monthly:form.elements.monthly.checked});
-    if(type==='repay')await api(`/h/${household}/expenses/${form.dataset.id}/settle`,values);
     if(type==='swap')await api(`/h/${household}/chores/${form.dataset.id}/swap`,values);
     if(type==='reassign')await api(`/h/${household}/chores/${form.dataset.id}/reassign`,values);
     if(type==='shopping'||type==='edit-shopping')await api(`/h/${household}/shopping${type==='edit-shopping'?'/'+form.dataset.id:''}`,{...values,checked:form.elements.checked?.checked||false});
     if(type==='receipt'){const file=form.elements.receipt.files[0];if(!file||file.size>5*1024*1024)throw new Error('Select a receipt up to 5 MB.');const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file);});await api(`/h/${household}/expenses/${form.dataset.id}/receipt`,{mime:file.type,data:content});}
-    closeModal();notify(type==='invite'?'Invitation queued for email delivery.':type==='repay'?'Marked as sent. The recipient can now confirm.':'Saved.');await reload();
+    closeModal();notify(type==='invite'?'Invitation queued for email delivery.':'Saved.');await reload();
   }catch(e){error.textContent=e.message;}finally{if(submit)submit.disabled=false;}
 });
 document.addEventListener('click',async event=>{
@@ -326,10 +339,10 @@ document.addEventListener('click',async event=>{
     if(action==='update-app'){if(updateWaiting){updateWaiting.postMessage('ACTIVATE_UPDATE');}return;}
     if(action==='push-later'){localStorage.setItem('home.push-later','1');showPush();return;}
     if(action==='copy-vipps'){await navigator.clipboard.writeText(button.dataset.number);button.textContent='Copied';return;}
-    if(action==='vipps'){if(button.dataset.number)navigator.clipboard?.writeText(button.dataset.number).catch(()=>{});setTimeout(()=>{if(document.visibilityState==='visible'&&document.hasFocus())notify('Vipps did not open. Open it yourself, then come back and tap “I’ve paid”.');},2500);return;}
+    if(action==='vipps'){vippsOpened=true;if(button.dataset.number)navigator.clipboard?.writeText($('.paid-button').dataset.amount.replace('.00','').replace('.',',')).catch(()=>{});setTimeout(()=>{if(document.visibilityState==='visible'&&document.hasFocus())notify('Vipps did not open. Open it yourself, then come back and tap “I’ve paid”.');},2500);return;}
     if(action==='pay-person'){const amount=data.expenses.reduce((n,e)=>n+(e.payer===record?remaining(e,me.user.id,true):0),0);paySheet({uid:record,amount,title:memberName(record),call:'person',id:record});return;}
-    if(action==='pay-expense'){const e=data.expenses.find(e=>e.id===record);paySheet({uid:e.payer,amount:remaining(e,me.user.id,true),title:memberName(e.payer),call:'expense',id:record,part:btn('Paid part of it','repay',`data-id="${record}"`,'quiet')});return;}
-    if(action==='paid'){button.disabled=true;const amount=button.dataset.amount;await ({person:()=>api(path+'/pay',{user_id:record,amount}),expense:()=>api(`${path}/expenses/${record}/settle`,{amount}),due:()=>api(`${path}/dues/${record}/sent`,{})}[button.dataset.call])();closeModal();notify('Marked as paid. Waiting for confirmation.');await reload();return;}
+    if(action==='pay-expense'){const e=data.expenses.find(e=>e.id===record);paySheet({uid:e.payer,amount:remaining(e,me.user.id,true),title:memberName(e.payer),call:'expense',id:record});return;}
+    if(action==='paid'){button.disabled=true;const amount=button.dataset.amount;await ({person:()=>api(path+'/pay',{user_id:record,amount,total:button.dataset.total}),expense:()=>api(`${path}/expenses/${record}/settle`,{amount}),due:()=>api(`${path}/dues/${record}/sent`,{})}[button.dataset.call])();closeModal();notify('Marked as paid. Waiting for confirmation.');await reload();return;}
     if(action==='due-menu'){
       const {f,d}=openDues().find(x=>x.d.id===record),own=d.user_id===me.user.id;
       if(f.holder!==me.user.id){if(d.status==='due')paySheet({uid:f.holder,amount:d.amount,title:f.name,call:'due',id:d.id});else modal(f.name,`<p>You marked ${kr(d.amount)} as paid. ${name(f.holder)} has not confirmed it yet.</p><div class="record-menu">${btn('I haven’t paid after all','due-reject',`data-id="${d.id}"`)}</div>`);return;}
@@ -368,7 +381,6 @@ document.addEventListener('click',async event=>{
     if(action==='accept-invite'){const r=await api('/invitations/accept',{token:button.dataset.token});sessionStorage.removeItem('home.invite');household=r.id;page='home';closeModal();await reload();return;}
     if(action==='add-chore'){choreForm();return;}
     if(action==='add-expense'){expenseForm();return;}
-    if(action==='repay'){const e=data.expenses.find(e=>e.id===record);modal('Mark repayment as sent',`<p>${esc(e.title)} · to ${name(e.payer)}</p><form data-form="repay" data-id="${record}">${field('Amount sent (NOK)','amount','text',(remaining(e,me.user.id,true)/100).toFixed(2),'required inputmode="decimal"')}<p class="fine muted">Only mark money you have already sent. Partial repayments are allowed.</p>${actions('Mark as sent')}</form>`);return;}
     if(action==='receipt'){modal('Attach receipt',`<form data-form="receipt" data-id="${record}"><div class="field"><label>PNG, JPEG or PDF · up to 5 MB<input name="receipt" type="file" accept="image/png,image/jpeg,application/pdf" required></label></div>${actions('Upload receipt')}</form>`);return;}
     if(action==='swap'||action==='reassign'){modal(action==='swap'?'Request chore swap':'Give to someone else',`<form data-form="${action}" data-id="${record}">${select('Assign to','user_id',memberOptions().filter(m=>action==='reassign'||m.value!==me.user.id))}${actions(action==='swap'?'Request swap':'Save')}</form>${action==='reassign'?btn('Stop repeating and rotating','stop-chore',`data-id="${record}"`,'quiet danger'):''}`);return;}
     if(action==='edit-shopping'){const s=data.shopping.find(s=>s.id===record);modal('Edit item',`<form data-form="edit-shopping" data-id="${record}">${field('Item','title','text',s.title,'required maxlength="160"')}${field('Quantity','quantity','text',s.quantity,'maxlength="40"')}<label class="check"><input type="checkbox" name="checked" ${s.checked?'checked':''}>Checked</label>${actions()}</form>`);return;}
@@ -383,7 +395,7 @@ document.addEventListener('click',async event=>{
   }catch(e){if($('#dialog').open&&$('.error',$('#dialog')))$('.error',$('#dialog')).textContent=e.message;else notify(e.message);}finally{button.disabled=false;}
 });
 document.addEventListener('change',async event=>{const el=event.target;if(el.dataset.shopping){const item=data.shopping.find(s=>s.id===el.dataset.shopping);el.closest('.shopping-item').classList.toggle('done',el.checked);try{await api(`/h/${household}/shopping/${item.id}`,{title:item.title,quantity:item.quantity,checked:el.checked});await reload();}catch(e){el.checked=!el.checked;el.closest('.shopping-item').classList.toggle('done',el.checked);notify(e.message);}}if(el.closest('form[data-form=expense]'))updatePreview();if(el.closest('form[data-form=chore]'))updateRotation();if(el.name==='contributions')$('.plan',el.form).classList.toggle('hidden',!el.checked);});
-document.addEventListener('input',event=>{if(event.target.name==='common')$$('.share-value',event.target.form).forEach(i=>i.value=event.target.value);if(event.target.closest('form[data-form=expense]'))updatePreview();});
+document.addEventListener('input',event=>{if(event.target.closest('.pay-amount'))updatePay();if(event.target.name==='common')$$('.share-value',event.target.form).forEach(i=>i.value=event.target.value);if(event.target.closest('form[data-form=expense]'))updatePreview();});
 window.addEventListener('online',()=>reload());window.addEventListener('offline',()=>notify('You are offline. Changes need an internet connection.'));
 $('#dialog').addEventListener('close',()=>$('.mobile-more')?.removeAttribute('data-open'));
 $('#dialog').addEventListener('click',event=>{if(event.target!==$('#dialog'))return;const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)closeModal();});
@@ -394,7 +406,7 @@ if('serviceWorker'in navigator){
   navigator.serviceWorker.addEventListener('message',async e=>{if(!me)return;if(e.data==='REFRESH')reload({quiet:true});if(e.data?.type==='OPEN'){const next=openTarget(new URLSearchParams(e.data.url.split('#')[1]||''));closeModal();page=next;await reload();window.scrollTo({top:0,behavior:'instant'});}});
   navigator.serviceWorker.register('/sw.js').then(reg=>{serviceRegistration=reg;const offer=()=>{updateWaiting=reg.waiting;if(updateWaiting){let bar=$('#app-update');if(!bar){bar=document.createElement('div');bar.id='app-update';bar.className='update-banner';bar.setAttribute('role','status');bar.innerHTML='<span>A Home. update is ready.</span>'+btn('Reload','update-app');document.body.append(bar);}}};if(reg.waiting)offer();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',()=>{if(reg.waiting&&navigator.serviceWorker.controller)offer();});});}).catch(()=>{pushState='unsupported';});
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){serviceRegistration?.update().catch(()=>{});if(me){reload({quiet:true});checkPush();}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){backFromVipps();serviceRegistration?.update().catch(()=>{});if(me){reload({quiet:true});checkPush();}}});
 await reload();
 
 // Keep the app within the visible area when Safari's keyboard changes its viewport.

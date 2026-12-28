@@ -153,10 +153,11 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     const settlement=route.match(/^settlements\/([\w-]+)\/(confirm|reject)$/);
     if(settlement&&method==='POST')return transaction(db,()=>{const s=get('SELECT s.* FROM settlements s JOIN expenses e ON e.id=s.expense_id WHERE s.id=? AND e.household_id=?',settlement[1],h);if(!s)fail('Repayment not found.',404);const e=object('expenses',h,s.expense_id);if(e.payer!==u.id)fail('Only the recipient can confirm or reject a repayment.',403);if(s.status!=='sent')fail('This repayment has already been processed.');run('UPDATE settlements SET status=?,confirmed=? WHERE id=?',settlement[2]==='confirm'?'confirmed':'rejected',now(),s.id);audit(h,u.id,'settlement.'+settlement[2],s.id);tell(h,u,[s.payer],'expenses',settlement[2]+':'+s.id,'payments',settlement[2]==='confirm'?'Your repayment was confirmed.':'A repayment was not received.',settlement[2]==='confirm'?`${u.name} confirmed ${nok(s.amount)} for ${e.title}.`:`${u.name} has not received ${nok(s.amount)} for ${e.title}.`);return {ok:true};});
     if(route==='pay'&&method==='POST')return transaction(db,()=>{
-      // Settles everything owed to one person in one step; the total must still match what was shown.
-      const target=member(h,body.user_id),amount=money(body.amount),open=all('SELECT * FROM expenses WHERE household_id=? AND payer=? AND voided=0',h,target).map(e=>({e,left:pendingBalance(e,u.id)})).filter(x=>x.left>0);
-      if(open.reduce((n,x)=>n+x.left,0)!==amount)fail('The amount has changed. Close this and check the new total.',409);
-      const first=id();open.forEach(({e,left},i)=>{const sid=i?id():first;run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,left,'sent',now());audit(h,u.id,'settlement.sent',sid);});
+      // Pays all or part of what is owed to one person, oldest due first; the total must still match what was shown.
+      const target=member(h,body.user_id),amount=money(body.amount),total=body.total===undefined?amount:money(body.total),open=all('SELECT * FROM expenses WHERE household_id=? AND payer=? AND voided=0 ORDER BY due,created,id',h,target).map(e=>({e,left:pendingBalance(e,u.id)})).filter(x=>x.left>0);
+      if(open.reduce((n,x)=>n+x.left,0)!==total)fail('The amount has changed. Close this and check the new total.',409);
+      if(amount>total)fail('Amount exceeds what you owe.');
+      const first=id();let rest=amount;open.forEach(({e,left},i)=>{const part=Math.min(left,rest);if(!part)return;rest-=part;const sid=i?id():first;run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,part,'sent',now());audit(h,u.id,'settlement.sent',sid);});
       tell(h,u,[target],'expenses','paid:'+first,'payments','A repayment is waiting for confirmation.',`${u.name} paid you ${nok(amount)}. Confirm when it arrives.`);return {ok:true};
     });
     if(/^(funds|dues)(\/|$)/.test(route)&&method==='POST'){const result=transaction(db,()=>fundRoute(db,{h,u,route,body,member:uid=>member(h,uid),audit:(action,record)=>audit(h,u.id,action,record)}));if(result)return result;}

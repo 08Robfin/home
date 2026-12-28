@@ -494,13 +494,16 @@ form[data-method="fixed"] .share-amount { display: none; }
 .vipps-number { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--bg); }
 .vipps-number strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .vipps { display: flex; align-items: center; justify-content: center; gap: .35em; min-height: 60px; border-radius: 16px; background: #ff5b24; color: #fff; font-size: 1.1875rem; font-weight: 700; text-decoration: none; }
+.pay-amount { margin-bottom: 16px; }
+.pay-amount input { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pay-left { margin: 6px 0 0; }
 .vipps b { font-weight: 850; letter-spacing: -.03em; }
 .vipps:active { opacity: .8; }
 .pay-sheet > button { width: 100%; min-height: 56px; margin-top: 10px; border-color: transparent; background: transparent; font-size: 1.0625rem; font-weight: 650; }
 .pay-sheet > button.quiet { min-height: 44px; margin-top: 0; font-size: .9375rem; }
 .pay-note { margin: 12px auto 0; max-width: 36ch; text-align: center; }
 /* Vipps is a phone app. */
-@media (hover: hover) and (pointer: fine) { .vipps { display: none; } .pay-sheet > .paid-button { background: #315f49; color: #fff; } }
+@media (hover: hover) and (pointer: fine) { .vipps, .vipps-help { display: none; } .pay-sheet > .paid-button { background: #315f49; color: #fff; } }
 
 /* Swiping between pages */
 .pager { position: relative; overflow-x: clip; min-height: calc(100dvh - 76px); }

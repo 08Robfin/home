@@ -17,7 +17,7 @@ A mobile-first app for shared chores, expenses and shopping. Create an account, 
 | Households | Create and switch households, send email invitations, manage roles and transfer ownership |
 | Chores | Take turns in a visible order or give the next turn to whoever has done least; skip people who are away; swaps are paid back |
 | Expenses | Split purchases and recurring bills equally, by percentage or fixed amounts; attach private receipts |
-| Repayments | See one total per person, open Vipps on the right person, mark it paid and let the recipient confirm receipt |
+| Repayments | See one total per person, open Vipps on the right person, pay all or part, mark it paid and let the recipient confirm receipt |
 | Shared fund | One member holds the real account and records money in and out; everyone sees the balance, the history and their recurring contribution |
 | House rules | Keep an ordered list of what the household has agreed on |
 | Shopping | Keep one shared list with quantities and checked items |
