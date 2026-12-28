@@ -493,12 +493,14 @@ form[data-method="fixed"] .share-amount { display: none; }
 .pay-person p { margin: 0; } .pay-person strong { display: block; font-size: 2rem; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .vipps-number { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--bg); }
 .vipps-number strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
-.vipps { display: flex; align-items: center; justify-content: center; gap: .35em; min-height: 60px; border-radius: 16px; background: #ff5b24; color: #fff; font-size: 1.1875rem; font-weight: 700; text-decoration: none; }
+/* Vipps’ official button: orange, rounded, 44px high, their font stack. Keep these values, and add no hover effect or border. */
+.vipps { display: flex; align-items: center; justify-content: center; column-gap: 6px; height: 44px; padding: 0 24px; border-radius: 99999px; background: #ff5b24; color: #fff; font: 600 1.15625rem/.75rem VeryVerySans, 'SF Pro Text', Arial, sans-serif; letter-spacing: -.2px; text-decoration: none; white-space: nowrap; }
+.vipps-logo { height: 1rem; margin-bottom: -2px; }
+.vipps:active { background: #db460f; }
+.vipps:focus-visible { outline: 4px solid #432fff99; outline-offset: 1px; }
 .pay-amount { margin-bottom: 16px; }
 .pay-amount input { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .pay-left { margin: 6px 0 0; }
-.vipps b { font-weight: 850; letter-spacing: -.03em; }
-.vipps:active { opacity: .8; }
 .pay-sheet > button { width: 100%; min-height: 56px; margin-top: 10px; border-color: transparent; background: transparent; font-size: 1.0625rem; font-weight: 650; }
 .pay-sheet > button.quiet { min-height: 44px; margin-top: 0; font-size: .9375rem; }
 .pay-note { margin: 12px auto 0; max-width: 36ch; text-align: center; }

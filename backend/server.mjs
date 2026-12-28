@@ -40,9 +40,9 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     const ip=req.socket.remoteAddress; // Aggregate at proxy: forwarded headers are never trusted for abuse controls.
     if(path.startsWith('/api/auth/')&&method==='POST')rate('auth-ip:'+ip,60,900000);
     if(path==='/api/auth/register'&&method==='POST') {
-      const address=email(body.email),name=text(body.name,80);rate('register:'+address,3);
+      const address=email(body.email),name=text(body.name,80),vipps=body.vipps===undefined?null:vippsNumber(body.vipps);rate('register:'+address,3); // Older open clients do not send a Vipps number; Home asks for it.
       const pw=await passwordHash(body.password);
-      transaction(db,()=>{if(!get('SELECT id FROM users WHERE email=?',address)){const uid=id();run('INSERT INTO users(id,email,name,password,created) VALUES(?,?,?,?,?)',uid,address,name,pw,now());issueToken(db,{user:uid,kind:'verify',recipient:address,origin});}});
+      transaction(db,()=>{if(!get('SELECT id FROM users WHERE email=?',address)){const uid=id();run('INSERT INTO users(id,email,name,password,created,vipps) VALUES(?,?,?,?,?,?)',uid,address,name,pw,now(),vipps);issueToken(db,{user:uid,kind:'verify',recipient:address,origin});}});
       return {message:'If this address can be registered, a verification email is on its way. After verifying, sign in.'};
     }
     if(path==='/api/auth/login'&&method==='POST') {
