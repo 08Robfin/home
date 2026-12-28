@@ -11,3 +11,5 @@ When refreshing images, use an isolated database without the mail worker, review
 The notification gallery adds real light/dark settings captures from the same isolated demo database. It shows saved lead time and local time choices, with push disabled until explicit device consent. It is interface evidence, not proof of physical iPhone/APNs delivery.
 
 The latest notification captures show separate schedules: same-day chores at 08:00 and payments two days before at 18:00. They use the isolated demo account, with email and push delivery disabled.
+
+Home, chores, payments, shopping and fund captures were refreshed on 28 December 2026 from a synthetic demo household. The notification, household and split captures are older and do not show the current event switches or bottom sheets.

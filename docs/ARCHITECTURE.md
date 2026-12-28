@@ -39,3 +39,11 @@ The same background worker processes a separate durable push outbox. Subscriptio
 The service worker caches only the static shell. Authenticated API data and receipts use no-store responses. Offline editing is deferred. Shared records refresh every 20 seconds when visible and idle; background refresh does not replace an open form or expanded expense.
 
 The backup helper uses SQLite's online backup API and verifies integrity. Receipts are part of the snapshot; server credentials are separate and excluded. See [operations](OPERATIONS.md) for restore procedures, limits and the operator-managed deletion process. Automated tests use synthetic data and a mocked provider; they never send live email or query production household records.
+
+## Fund, rotation and event push
+
+`backend/funds.mjs` owns the tables `funds`, `fund_dues` and `fund_entries`. The balance is always the sum of the entries. The worker creates one due per participant and date, protected by a unique index, and catches up after downtime. Only `funds.holder` can write entries or confirm a contribution. A member who holds a fund, takes part in its plan or owes it cannot leave the household.
+
+`backend/rotation.mjs` contains the pure rotation functions plus handover when somebody is away (`absences`). `backend/notify.mjs` checks membership and category preferences, then adds event pushes to the existing outbox in the same transaction as the change. Push payloads carry a page link and a badge count. Shopping additions are combined per person in ten-minute windows. The worker checks the outbox every 250 ms, continues at once while there is work, and first retries after two seconds.
+
+All schema changes are additive. An older version of the app ignores the new tables and columns, but does not create or show fund dues.

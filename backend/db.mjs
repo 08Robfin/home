@@ -30,6 +30,14 @@ export function openDb(path = process.env.DATABASE_PATH || './data/home.sqlite')
     CREATE TABLE IF NOT EXISTS push_config(id INTEGER PRIMARY KEY CHECK(id=1),private_jwk TEXT NOT NULL,public_key TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS push_subscriptions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,endpoint TEXT UNIQUE NOT NULL,p256dh TEXT NOT NULL,auth TEXT NOT NULL,created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS push_outbox(id TEXT PRIMARY KEY,event_key TEXT UNIQUE NOT NULL,subscription_id TEXT NOT NULL REFERENCES push_subscriptions(id) ON DELETE CASCADE,payload TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,next_attempt INTEGER NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',error TEXT);
+    CREATE INDEX IF NOT EXISTS push_ready ON push_outbox(status,next_attempt);
+    CREATE TABLE IF NOT EXISTS absences(household_id TEXT NOT NULL REFERENCES households(id),user_id TEXT NOT NULL REFERENCES users(id),until TEXT NOT NULL,PRIMARY KEY(household_id,user_id));
+    CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES households(id),title TEXT NOT NULL,body TEXT NOT NULL,position INTEGER NOT NULL,created_by TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS funds(id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES households(id),name TEXT NOT NULL,holder TEXT NOT NULL REFERENCES users(id),interval_unit TEXT NOT NULL CHECK(interval_unit IN ('week','month')),interval_count INTEGER NOT NULL,next_due TEXT NOT NULL,anchor_day INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1,participants TEXT NOT NULL,closed INTEGER NOT NULL DEFAULT 0,goal INTEGER CHECK(goal>0),created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS fund_dues(id TEXT PRIMARY KEY,fund_id TEXT NOT NULL REFERENCES funds(id),user_id TEXT NOT NULL REFERENCES users(id),amount INTEGER NOT NULL CHECK(amount>0),due TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'due' CHECK(status IN ('due','sent','confirmed','waived')),created INTEGER NOT NULL,updated INTEGER,UNIQUE(fund_id,user_id,due));
+    CREATE TABLE IF NOT EXISTS fund_entries(id TEXT PRIMARY KEY,fund_id TEXT NOT NULL REFERENCES funds(id),amount INTEGER NOT NULL CHECK(amount<>0),party TEXT NOT NULL,note TEXT NOT NULL,date TEXT NOT NULL,created_by TEXT NOT NULL REFERENCES users(id),due_id TEXT REFERENCES fund_dues(id),reverses TEXT UNIQUE REFERENCES fund_entries(id),created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS fund_household ON funds(household_id);
+    CREATE INDEX IF NOT EXISTS fund_entry_fund ON fund_entries(fund_id,date);
   `);
   // Additive, restart-safe migration for existing installations; defaults preserve opt-in state.
   const columns=new Set(db.prepare('PRAGMA table_info(users)').all().map(c=>c.name));
@@ -39,6 +47,11 @@ export function openDb(path = process.env.DATABASE_PATH || './data/home.sqlite')
       const name=`${category}_reminder_${suffix}`;
       if(!columns.has(name)){db.exec(`ALTER TABLE users ADD COLUMN ${name} ${definition}`);db.exec(`UPDATE users SET ${name}=${legacy}`);}
     }
+  });
+  transaction(db,()=>{
+    const additions={users:{notify_expenses:'INTEGER NOT NULL DEFAULT 1',notify_chores:'INTEGER NOT NULL DEFAULT 1',notify_fund:'INTEGER NOT NULL DEFAULT 1',notify_shopping:'INTEGER NOT NULL DEFAULT 1',notify_house:'INTEGER NOT NULL DEFAULT 1',notify_details:'INTEGER NOT NULL DEFAULT 0'},
+      chores:{rotation_mode:"TEXT NOT NULL DEFAULT 'order'",turn:'TEXT',owed:"TEXT NOT NULL DEFAULT '{}'",completed_by:'TEXT',completed_at:'INTEGER'}};
+    for(const [table,fields] of Object.entries(additions)){const existing=new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(c=>c.name));for(const [name,definition] of Object.entries(fields))if(!existing.has(name))db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);}
   });
   return db;
 }

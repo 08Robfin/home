@@ -59,3 +59,12 @@ These choices apply Apple's guidance on alignment, grouping, progressive disclos
 ### Fixed-scale phone navigation follow-up
 
 At the owner’s explicit request, touch zoom and horizontal page/menu panning are suppressed. Controls remain at least 16 px text; date grids reflow on narrow phones; long menu titles, member names and amounts wrap inside bounded surfaces. Dialogs use the visible viewport height and scroll vertically, with scroll reset when changing menus. Mobile header top padding adds 12 px clearance beyond the previous safe-area spacing. Browser/OS accessibility zoom may override page controls.
+
+## Phone revision — 28 December 2026
+
+- Pages follow the finger left and right on phones (up to 760 px), and the dock pill moves with them. Order: Home, Chores, Payments, Shopping. Fund, House rules and Settings swipe back only. Computers use the sidebar and never swipe.
+- Dialogs are bottom sheets on phones and can be pulled down by the header. They open without animation; only navigation moves by itself, and it respects reduced motion.
+- Colour graphics from the user’s set (tilted 10°) identify chores, expenses and the fund. `art.js` chooses them from the title in Norwegian or English. They are decorative: the text always carries the meaning. Controls use the upright line icons from the same set. The app logo is unchanged.
+- The jar fills from the balance towards the fund’s goal. The amount and goal are always written next to it. Without a goal a piggy bank is shown instead.
+- The “settled” scene appears only when the resident’s repayments are confirmed and nothing is open.
+- Residents have a stable initial and colour within a household. Colour is never the only cue.

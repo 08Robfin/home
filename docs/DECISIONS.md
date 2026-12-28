@@ -32,3 +32,13 @@ The user requested configurable email timing, push notifications, Safari Home Sc
 ## 2026-11-26: category schedules and push latency
 
 At the user’s request, chore and payment reminders have independent lead days and clock times. Existing shared choices migrate into both categories without being reset. Separate event keys/tags retain independent delivery. Push and email processing now run independently in the existing worker, using one-second queue checks and bounded push concurrency; push requests high urgency and reuses VAPID authorization for an hour. No new dependency, service or credential was introduced. Provider and device delays remain outside the app’s control.
+
+## 2026-12-28: shared fund, rotation, swiping, event push and graphics
+
+Requested by the user. These choices replace earlier rules where they differ.
+
+- **Shared fund:** the member who holds the real account is the only one who can change its ledger. Entries are never edited; mistakes are reversed and a balance correction needs a reason. Contributions repeat every 1–52 weeks or 1–12 months with an amount per person. Changing the plan affects later dates only.
+- **Vipps:** the button opens `vipps://` and nothing else. No amount or recipient is sent and nothing is recorded until the payer taps “I’ve paid”. The recipient still confirms.
+- **Rotation:** a rotation has a turn separate from the current assignee, so a swap no longer changes the order. The person who was helped covers the helper’s next turn once. “Least busy” counts chores done in the last 30 days plus open ones. The next date is never set in the past.
+- **Event push:** on by default for devices that have already enabled push, with a switch per category. Text stays generic unless the person turns on names and amounts.
+- **Graphics:** flat colour graphics are now part of the interface. The artwork, icons and jar were supplied by the user on the same day and are used unchanged. The fund has an optional goal because the jar measures balance against a goal.

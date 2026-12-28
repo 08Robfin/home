@@ -5,6 +5,7 @@ import { id,now,today,nextMonth,escapeHtml } from './domain.mjs';
 
 import {scheduleReminders} from './reminders.mjs';
 import {deliverPushOne} from './push.mjs';
+import {collectContributions} from './funds.mjs';
 
 export function schedule(db,origin) {
   const day=today();
@@ -15,6 +16,7 @@ export function schedule(db,origin) {
       if(result.changes)for(const s of JSON.parse(b.shares))db.prepare('INSERT INTO shares VALUES(?,?,?)').run(eid,s.user_id,s.amount);
       db.prepare('UPDATE bills SET next_due=? WHERE id=?').run(nextMonth(b.next_due,b.anchor_day),b.id);
     }
+    collectContributions(db,day);
     scheduleReminders(db,origin);
     db.prepare("UPDATE push_outbox SET status='failed',payload='',error='Delivery window expired' WHERE status IN ('pending','processing') AND created<?").run(now()-23*3600000);
     db.prepare("DELETE FROM push_outbox WHERE status IN ('sent','failed') AND created<?").run(now()-30*86400000);
@@ -46,12 +48,12 @@ export async function deliverOne(db,{apiKey,from,origin=process.env.APP_ORIGIN,f
   return true;
 }
 // Independent loops prevent slow email requests from holding up push or scheduling.
-export function startWorkerLoops({scheduleTask,mailTask,pushTask,heartbeat=()=>{},onError=()=>{},timer=setTimeout,cancelTimer=clearTimeout}) {
+export function startWorkerLoops({scheduleTask,mailTask,pushTask,heartbeat=()=>{},onError=()=>{},timer=setTimeout,pushIdle=250,cancelTimer=clearTimeout}) {
   let stopped=false;const timers=new Set();
   const later=(task,delay)=>{if(stopped)return;const handle=timer(()=>{timers.delete(handle);if(!stopped)task();},delay);timers.add(handle);};
   const scheduled=()=>{try{scheduleTask();heartbeat('schedule');}catch{onError('schedule');}later(scheduled,15000);};
   const mail=async()=>{let delivered=false;try{delivered=await mailTask();heartbeat('mail');}catch{onError('mail');}later(mail,delivered?600:1000);};
-  const push=async()=>{const results=await Promise.allSettled([0,1,2].map(()=>Promise.resolve().then(pushTask)));if(results.some(r=>r.status==='rejected'))onError('push');else heartbeat('push');later(push,1000);};
+  const push=async()=>{const results=await Promise.allSettled([0,1,2].map(()=>Promise.resolve().then(pushTask)));if(results.some(r=>r.status==='rejected'))onError('push');else heartbeat('push');later(push,results.some(r=>r.value===true)?0:pushIdle);};
   scheduled();mail();push();
   return ()=>{stopped=true;for(const handle of timers)cancelTimer(handle);timers.clear();};
 }

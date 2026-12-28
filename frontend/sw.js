@@ -1,8 +1,19 @@
-const CACHE='home-shell-v5';
-const SHELL=['/','/styles.css','/app.js','/icon.svg','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
+const CACHE='home-shell-v6';
+const SHELL=['/','/styles.css','/app.js','/art.js','/icons.js','/jar.js','/swipe.js','/icon.svg','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!SHELL.includes(u.pathname)||u.search)return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return r;}).catch(()=>caches.match(e.request)));});
 self.addEventListener('message',e=>{if(e.data==='ACTIVATE_UPDATE')self.skipWaiting();});
-self.addEventListener('push',e=>{let value={};try{value=e.data?.json()||{};}catch{}e.waitUntil(self.registration.showNotification('Home.',{body:typeof value.body==='string'?value.body:'You have household reminders. Open Home. to view them.',icon:'/icon-192.png',badge:'/icon-192.png',tag:['home-test','home-chores','home-payments'].includes(value.tag)?value.tag:'home-reminders',data:{url:'/'}}));});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async clients=>{const client=clients.find(c=>new URL(c.url).origin===self.location.origin);if(client){await client.focus();client.postMessage('OPEN_REMINDERS');return;}return self.clients.openWindow('/');}));});
+self.addEventListener('push',e=>{
+  let value={};try{value=e.data?.json()||{};}catch{}
+  const text=(v,fallback)=>typeof v==='string'&&v?v:fallback;
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(text(value.title,'Home.'),{body:text(value.body,'Something changed in your household.'),icon:'/icon-192.png',badge:'/icon-192.png',tag:/^home-[\w-]{1,80}$/.test(value.tag)?value.tag:'home-reminders',data:{url:/^\/#open=[\w-]+(&h=[\w-]+)?$/.test(value.url)?value.url:'/'}}),
+    Number.isInteger(value.badge)&&self.navigator.setAppBadge?self.navigator.setAppBadge(value.badge).catch(()=>{}):null,
+    self.clients.matchAll({type:'window'}).then(clients=>clients.forEach(c=>c.postMessage('REFRESH')))
+  ]));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();const url=e.notification.data?.url||'/';
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async clients=>{const client=clients.find(c=>new URL(c.url).origin===self.location.origin);if(client){await client.focus();client.postMessage({type:'OPEN',url});return;}return self.clients.openWindow(url);}));
+});

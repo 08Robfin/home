@@ -23,8 +23,14 @@
 - [ ] Verify that VM backups cover Home's volume and test off-server recovery.
 
 ## Later, only if useful
-Offline editing with conflict resolution, furniture ownership, calendar, buffer ledger, maintenance and move-out. Prioritize these from resident feedback.
+Offline editing with conflict resolution, furniture ownership, calendar, maintenance and move-out. Prioritize these from resident feedback.
 
 ## Notification release
 
 Configurable daily email and encrypted Web Push reminders are implemented with per-device consent, category/lead-time/local-time preferences, generic previews, bounded retries and opt-out cleanup. Physical iPhone installation/delivery verification remains open. See SAFARI.md and AI_HANDOFF.md.
+
+## December 2026
+
+- [x] Shared fund, house rules, turn-based and least-busy rotation, away periods, one payment per person and event push.
+- [x] Swiping, bottom sheets and colour graphics on phones.
+- [ ] Check swiping, push, badge and Vipps on a physical iPhone.

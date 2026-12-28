@@ -6,7 +6,7 @@ A mobile-first app for shared chores, expenses and shopping. Create an account, 
 
 [Open Home](https://home.robfin.no) · [Application source](https://github.com/08Robfin/home/tree/feat/household-app)
 
-![Home on mobile: household overview, shared expenses in dark mode, and shopping](docs/screenshots/overview.jpg)
+![Home on mobile: household overview, payments in dark mode, and the shared fund](docs/screenshots/overview.jpg)
 
 *Real screens from the working app, captured with a separate demo household.*
 
@@ -15,14 +15,16 @@ A mobile-first app for shared chores, expenses and shopping. Create an account, 
 | Area | What you can do |
 | --- | --- |
 | Households | Create and switch households, send email invitations, manage roles and transfer ownership |
-| Chores | Assign, rotate and complete chores; request a swap without cluttering the list |
+| Chores | Take turns in a visible order or give the next turn to whoever has done least; skip people who are away; swaps are paid back |
 | Expenses | Split purchases and recurring bills equally, by percentage or fixed amounts; attach private receipts |
-| Repayments | Record partial payments and let the recipient confirm receipt |
+| Repayments | See one total per person, open Vipps, mark it paid and let the recipient confirm receipt |
+| Shared fund | One member holds the real account and records money in and out; everyone sees the balance, the history and their recurring contribution |
+| House rules | Keep an ordered list of what the household has agreed on |
 | Shopping | Keep one shared list with quantities and checked items |
 | Accounts | Verified email registration and password reset through Resend |
-| Notifications | Email and per-device push; separate chore/payment lead times and clock times, time zone and optional overdue reminders |
+| Notifications | Email and per-device push; separate chore/payment lead times and clock times, time zone and optional overdue reminders; immediate push for chores, payments, the fund, shopping and house rules |
 
-The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. Phone pages and menus use vertical scrolling with fixed-scale touch navigation. Household data is private to its members. Home records repayments; it does not move money or connect to a bank.
+The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. On a phone, swipe between pages and the menu pill follows; on a computer, use the sidebar. Zoom stays fixed on touch. Household data is private to its members. Home records repayments; it does not move money or connect to a bank. The Vipps button only opens the Vipps app.
 
 ![Light and dark appearances of the real Home mobile app](docs/screenshots/appearance.jpg)
 

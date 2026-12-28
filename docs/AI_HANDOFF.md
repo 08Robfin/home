@@ -111,3 +111,12 @@ Chores and payments now have separate lead-day and local-clock-time settings. Th
 The worker now runs independent scheduling, email and push loops. Push checks once per second with three bounded concurrent sends; a stalled email request cannot block it. Mail checks idle queues every second and retains 600 ms pacing when active. Scheduling still checks every 15 seconds. Health requires recent progress from all three loops. Push requests use high urgency to request immediate delivery, and VAPID authorization is reused for one hour as Apple recommends. Neither setting bypasses Focus, connectivity or OS delivery policies. A synthetic timing check reached the mocked provider 948 ms after queueing while email remained deliberately pending; this is not an APNs timing measurement.
 
 Tests cover independent lead/time settings, migration and repeated startup, old-client compatibility, upgrade-day deduplication, distinct push tags and push progress while mail is pending. There are 32 isolated checks. See Apple’s [Web Push delivery guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). Review exported screenshot dimensions and full-frame content before publishing; do not accidentally save a transient or partial capture.
+
+## 2026-12-28: shared fund, rotation, swiping and event push
+
+New modules: `backend/funds.mjs`, `backend/rotation.mjs`, `backend/notify.mjs`, `frontend/art.js`, `frontend/swipe.js`. Read the matching entry in DECISIONS.md first; it supersedes “richer event notifications” as remaining work and the earlier navigation-only motion rule.
+
+- `frontend/icons.js` and `frontend/jar.js` are the user’s files, copied unchanged from `icons.mjs` and `jar.mjs`; replace the whole file to update them. `art.js` maps app names and written titles to artwork. New modules need an entry in `staticFiles` in `server.mjs` and `SHELL` in `sw.js`; raise the `CACHE` version when shell files change.
+- The CSP blocks inline `style` attributes. Set positions through `element.style` in JavaScript.
+- The pager renders a neighbour page as an inert copy without ids and commits by a normal render. Do not re-render while `pager.busy()`.
+- iOS shows push only for an installed app. Real swiping, bottom sheets with the keyboard, the badge, push timing and opening Vipps still need a check on a physical iPhone; Chromium touch emulation is not evidence of that.
