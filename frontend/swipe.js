@@ -30,7 +30,7 @@ export function createPager({neighbours,paint,progress,commit}) {
   let start=null;
   document.addEventListener('touchstart',e=>{
     if(state)finish();start=null;
-    if(e.touches.length!==1||!phone()||document.querySelector('dialog[open]')||!e.target.closest?.('main.content')||e.target.closest('input,textarea,select,.no-swipe'))return;
+    if(e.touches.length!==1||!phone()||document.querySelector('dialog[open]')||!e.target.closest?.('.pager')||e.target.closest('input,textarea,select,.no-swipe'))return;
     const t=e.touches[0],standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
     if(!standalone&&(t.clientX<22||t.clientX>innerWidth-22))return; // Leave browser history gestures alone.
     start={x:t.clientX,y:t.clientY,last:t.clientX,time:e.timeStamp,speed:0,locked:false};

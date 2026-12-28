@@ -51,7 +51,7 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 
 ## Not verified
 
-Tested in Chromium with touch emulation, at 320 and 390 px, in light and dark mode, and on desktop. Not tested on a physical iPhone. Check there:
+Tested in Chromium with touch emulation, at 320 and 390 px, in light and dark mode, and on desktop. Swiping, and sheets with the keyboard open, were also tested in Safari in the iPhone 17 simulator. Not tested on a physical iPhone. Check there:
 
 - swiping, and vertical scrolling without accidental page changes
 - bottom sheets with the keyboard open

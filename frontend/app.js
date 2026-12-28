@@ -8,7 +8,9 @@ const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo'}).format(n
 const fmt=d=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(new Date(d+'T12:00:00Z'));
 const dateLabel=d=>`${d<day()?'Overdue · ':d===day()?'Today · ':''}${fmt(d)}`;
 const dateClass=d=>d<day()?'overdue':'';
-const brand=`<a class="brand" href="/" aria-label="Home."><img src="/icon.svg" alt="">Home.</a>`;
+// Inline, because an <img> is fetched again on every render and blinks between pages. Same drawing as icon.svg.
+const logo='<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="#315b4b"/><path d="M17 29 32 16 47 29V47H36V35H28V47H17Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const brand=`<a class="brand" href="/" aria-label="Home.">${logo}Home.</a>`;
 let me=null,data=null,household=localStorage.getItem('home.household'),page='home',authMode='login',feedback='',viewError='';
 let noticeTimer;
 let pushState='checking',pushSubscription=null,serviceRegistration=null,updateWaiting=null;
@@ -102,7 +104,18 @@ const admin=()=>data&&data.role!=='member';
 const formError='<p class="error" role="alert"></p>';
 const actions=(label='Save')=>`${formError}<div class="actions">${btn('Cancel','close')}<button class="primary" type="submit">${label}</button></div>`;
 function heading(title,subtitle='',button=''){return `<header class="page-head"><div><h1>${esc(title)}</h1>${subtitle?`<p class="muted">${esc(subtitle)}</p>`:''}</div>${button}</header>`;}
-function modal(title,content,kind=''){const d=$('#dialog');d.style.removeProperty('--drag');d.className=kind;d.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button type="button" class="quiet" data-action="close" aria-label="Close dialog">${icon('close')}</button></div>${content}`;if(!d.open)d.showModal();d.scrollTop=0;d.scrollLeft=0;if(matchMedia('(pointer: fine)').matches)setTimeout(()=>$('input:not([type=checkbox]):not([type=hidden]),select,button[type=submit]',d)?.focus(),30);}
+function modal(title,content,kind=''){const d=$('#dialog');d.style.removeProperty('--drag');d.className=kind;d.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button type="button" class="quiet" data-action="close" aria-label="Close dialog">${icon('close')}</button></div>${content}`;if(!d.open){behind=matchMedia('(hover: none)').matches?{page,top:scrollY}:null;d.showModal();}d.scrollTop=0;d.scrollLeft=0;if(matchMedia('(pointer: fine)').matches)setTimeout(()=>$('input:not([type=checkbox]):not([type=hidden]),select,button[type=submit]',d)?.focus(),30);}
+// Safari moves the page behind a sheet to make room for the keyboard and leaves it there. Put it back once the keyboard is gone.
+// Safari ignores a scroll to exactly where the page was, so land on the pixel next to it.
+let behind=null;
+function restoreBehind(){
+  if(!behind||$('#dialog').open||innerHeight-(window.visualViewport?.height??innerHeight)>100)return;
+  const {page:from,top}=behind;behind=null;
+  if(from===page&&Math.abs(scrollY-top)>2)window.scrollTo({top:top>1?top-1:top+1,behavior:'instant'});
+}
+$('#dialog').addEventListener('close',restoreBehind);
+window.visualViewport?.addEventListener('resize',restoreBehind);
+document.addEventListener('touchstart',()=>{if(!$('#dialog').open)behind=null;},{passive:true});
 function closeModal(){const d=$('#dialog');if(d.open)d.close();}
 function renderAuth(){
   let mode=pendingToken?.kind||authMode;
@@ -123,7 +136,7 @@ function render(animateNav=false){
   if(!me.user.verified)content=heading('Verify your email')+`<p>Check your inbox before creating or joining a household.</p>${btn('Resend verification','resend-logged','','primary')} ${btn('Check verification','reload')}`;
   else if(!data)content=heading('Your households','Create a household or open an invitation from your email.',btn('Create household','create-household','','primary'))+(viewError?`<p class="error">${esc(viewError)}</p>`:empty('You haven’t joined a household yet.','move-in'));
   else content=pageContent(page);
-  $('#app').innerHTML=`<div class="layout"><aside class="sidebar">${brand}<nav aria-label="Main navigation">${nav}</nav></aside><div class="workspace"><header class="topbar"><a href="/" class="mobile-brand" aria-label="Home."><img src="/icon.svg" alt=""><span>Home.</span></a><button class="household-trigger" type="button" data-action="households" aria-label="Switch household" aria-haspopup="dialog"><span>${esc(me.households.find(h=>h.id===household)?.name||'Households')}</span><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><div class="account"><span class="account-name meta">${esc(me.user.name)}</span>${data?avatar(me.user.id):''}${btn('Sign out','logout','','quiet small')}</div></header>${!navigator.onLine?'<div class="notice-strip" role="status">You’re offline. Reconnect to load and save changes.</div>':''}<div class="pager"><main id="main" class="content ${['settings','rules'].includes(page)?' settings-page':''}" tabindex="-1">${content}</main></div></div><nav class="mobile-dock" aria-label="Mobile navigation"><div class="mobile-tabs" data-selected="${TABS.includes(tabOf(page))?'tab':'none'}">${dock}</div><button class="mobile-more ${['settings','rules'].includes(page)?'active':''}" type="button" data-action="more" aria-label="More" aria-haspopup="dialog"><span class="more-symbol">${icon('more')}${icon('close')}</span><span>More</span></button></nav></div>`;
+  $('#app').innerHTML=`<div class="layout"><aside class="sidebar">${brand}<nav aria-label="Main navigation">${nav}</nav></aside><div class="workspace"><header class="topbar"><a href="/" class="mobile-brand" aria-label="Home.">${logo}<span>Home.</span></a><button class="household-trigger" type="button" data-action="households" aria-label="Switch household" aria-haspopup="dialog"><span>${esc(me.households.find(h=>h.id===household)?.name||'Households')}</span><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><div class="account"><span class="account-name meta">${esc(me.user.name)}</span>${data?avatar(me.user.id):''}${btn('Sign out','logout','','quiet small')}</div></header>${!navigator.onLine?'<div class="notice-strip" role="status">You’re offline. Reconnect to load and save changes.</div>':''}<div class="pager"><main id="main" class="content ${['settings','rules'].includes(page)?' settings-page':''}" tabindex="-1">${content}</main></div></div><nav class="mobile-dock" aria-label="Mobile navigation"><div class="mobile-tabs" data-selected="${TABS.includes(tabOf(page))?'tab':'none'}">${dock}</div><button class="mobile-more ${['settings','rules'].includes(page)?'active':''}" type="button" data-action="more" aria-label="More" aria-haspopup="dialog"><span class="more-symbol">${icon('more')}${icon('close')}</span><span>More</span></button></nav></div>`;
   const pill=TABS.indexOf(tabOf(page)),before=TABS.indexOf(tabOf(previousPage));
   if(pill>=0){if(animateNav&&before>=0){setPill(before,false);getComputedStyle($('.mobile-tabs'),'::before').transform;requestAnimationFrame(()=>setPill(pill,true));}else setPill(pill,false);}
   document.title=`${data?data.household.name+' · ':''}Home.`;

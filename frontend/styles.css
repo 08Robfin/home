@@ -71,7 +71,7 @@ p { margin-bottom: 18px; }
 .sr-only, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .skip:focus { position: fixed; inset: 12px auto auto 12px; z-index: 50; padding: 12px; background: var(--surface); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 1.625rem; font-weight: 750; letter-spacing: -.06em; text-decoration: none; }
-.brand img { width: 34px; height: 34px; }
+.brand .logo { flex: none; width: 34px; height: 34px; }
 .layout { min-height: 100dvh; display: grid; grid-template-columns: 224px minmax(0, 1fr); }
 .sidebar { overflow-x: hidden; overflow-y: auto; max-height: 100dvh; touch-action: pan-y; position: fixed; inset: 0 auto 0 0; width: 224px; padding: 32px 16px; border-right: 1px solid var(--line); background: var(--surface); }
 .sidebar .brand { margin: 0 12px 40px; }
@@ -153,7 +153,9 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 input[type="date"], input[type="time"] { display: block; appearance: none; }
 input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 textarea { resize: vertical; min-height: 88px; }
-input[type="checkbox"] { width: 22px; height: 22px; min-height: 22px; padding: 0; accent-color: #315f49; }
+input[type="checkbox"] { appearance: none; width: 22px; height: 22px; min-height: 22px; padding: 0; border: 1.5px solid var(--input-line); border-radius: 7px; }
+input[type="checkbox"]:checked { border-color: #315f49; background: #315f49 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
+@media (forced-colors: active) { input[type="checkbox"] { appearance: auto; } }
 label { display: grid; gap: 7px; font-size: .875rem; font-weight: 550; }
 label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .field { margin-bottom: 18px; }
@@ -280,7 +282,7 @@ form[data-method="fixed"] .share-amount { display: none; }
   html { scrollbar-gutter: auto; }
   .topbar { position: sticky; top: 0; z-index: 10; min-height: calc(76px + var(--safe-top)); padding: calc(20px + var(--safe-top)) max(20px, var(--safe-right)) 8px max(20px, var(--safe-left)); gap: 12px; background: var(--bg); border: 0; }
   .mobile-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 750; letter-spacing: -.055em; color: var(--ink); text-decoration: none; flex: none; }
-  .mobile-brand img { width: 28px; height: 28px; }
+  .mobile-brand .logo { flex: none; width: 28px; height: 28px; }
   .topbar label { margin-left: auto; }
   .household-trigger { max-width: 50vw; margin-left: auto; font-size: .8125rem; gap: 6px; }
   .household-menu { inset: calc(80px + var(--safe-top)) max(16px, var(--safe-right)) auto auto; max-height: calc(var(--app-height) - 104px - var(--safe-top) - var(--safe-bottom)); }
@@ -494,8 +496,9 @@ form[data-method="fixed"] .share-amount { display: none; }
   .fund-actions > button:not(.icon-button) { flex: 1; }
   .section-note { padding-inline: 16px; }
   .topbar { -webkit-user-select: none; user-select: none; }
-  /* Sheets rise from the bottom of the visible viewport, so the keyboard never covers them. */
-  dialog:not(.more-menu):not(.household-menu) { inset: calc(var(--viewport-top) + var(--app-height)) 0 auto 0; width: 100%; max-width: 100%; max-height: calc(var(--app-height) - 20px - var(--safe-top)); padding: 28px 20px calc(24px + var(--safe-bottom)); border: 0; border-radius: 24px 24px 0 0; transform: translateY(calc(-100% + var(--drag, 0px))); }
+  /* Sheets rise from the bottom of the visible viewport, so the keyboard never covers them.
+     Safari ends that area above its keyboard bar; the shadow continues the sheet down to the keyboard. */
+  dialog:not(.more-menu):not(.household-menu) { inset: calc(var(--viewport-top) + var(--app-height)) 0 auto 0; width: 100%; max-width: 100%; max-height: calc(var(--app-height) - 20px - var(--safe-top)); padding: 28px 20px calc(24px + var(--safe-bottom)); border: 0; border-radius: 24px 24px 0 0; box-shadow: 0 160px var(--surface); transform: translateY(calc(-100% + var(--drag, 0px))); }
   dialog:not(.more-menu):not(.household-menu) .dialog-head { align-items: center; margin: -28px -20px 12px; padding: 28px 20px 8px; position: relative; touch-action: none; }
   dialog:not(.more-menu):not(.household-menu) .dialog-head::before { content: ''; position: absolute; top: 10px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
 }
