@@ -189,7 +189,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     if(route==='shopping/clear'&&method==='POST'){run('DELETE FROM shopping WHERE household_id=? AND checked=1',h);return {ok:true};}
     fail('Not found.',404);
   }
-  const staticFiles={'/':'index.html','/app.js':'app.js','/art.js':'art.js','/icons.js':'icons.js','/jar.js':'jar.js','/swipe.js':'swipe.js','/styles.css':'styles.css','/icon.svg':'icon.svg','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js'};
+  const staticFiles={'/':'index.html','/app.js':'app.js','/art.js':'art.js','/icons.js':'icons.js','/jar.js':'jar.js','/swipe.js':'swipe.js','/qr.js':'qr.js','/styles.css':'styles.css','/icon.svg':'icon.svg','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js'};
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");res.setHeader('Cache-Control','no-store');
     try {

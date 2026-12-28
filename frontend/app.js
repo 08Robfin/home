@@ -1,5 +1,6 @@
 import {icon,illustration,graphic,landscape,matchArt,expenseGraphic,fundPicture} from './art.js';
 import {createPager,sheetDismiss} from './swipe.js';
+import {qrSvg} from './qr.js';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kr=n=>new Intl.NumberFormat('nb-NO',{style:'currency',currency:'NOK',minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}).format(n/100);
@@ -98,7 +99,8 @@ const select=(label,name,options,value='',extra='')=>`<div class="field"><label>
 const memberOptions=()=>data.members.map(m=>({value:m.id,label:m.name}));
 const phoneNumber=n=>n.replace(/^(\d{3})(\d{2})(\d{3})$/,'$1 $2 $3');
 // Vipps documents qr.vipps.no/28/2/01/031/<number>?v=1 as a person's own code. Scanned on a real phone, the web link opened Vipps
-// on the right person. No amount parameter is documented, so the amount is copied and the sheet says to enter it.
+// on the right person. Older links could carry an amount; Vipps stopped that, so the amount is copied and the sheet says to enter it.
+// Phones get the link as a button, computers get the same link as a QR code. The stylesheet picks one.
 const vippsLink=number=>number?`https://qr.vipps.no/28/2/01/031/47${number}?v=1`:'vipps://';
 const vippsOf=uid=>data.members.find(m=>m.id===uid)?.vipps;
 const memberName=uid=>data?.members.find(m=>m.id===uid)?.name||'Former member';
@@ -231,7 +233,7 @@ function updatePay(){
   const input=$('.pay-amount input');if(!input)return;
   const total=Number(input.dataset.total),amount=oreOf(input.value),valid=amount>0&&amount<=total,paid=$('.paid-button');
   $('.pay-left').textContent=!amount?'Enter an amount with at most two decimals.':!valid?'That is more than you owe. The most you can register is '+kr(total)+'.':amount<total?kr(total-amount)+' will still be left to pay.':'This pays everything you owe.';
-  input.setAttribute('aria-invalid',String(!valid));paid.disabled=!valid;if(valid){paid.dataset.amount=plain(amount);const now=$('.pay-now');if(now)now.textContent=kr(amount);}
+  input.setAttribute('aria-invalid',String(!valid));paid.disabled=!valid;if(valid){paid.dataset.amount=plain(amount);$$('.pay-now').forEach(now=>now.textContent=kr(amount));}
 }
 function backFromVipps(){
   if(!vippsOpened)return;vippsOpened=false;const label=$('.pay-amount .pay-label');if(!label)return;
@@ -239,7 +241,7 @@ function backFromVipps(){
 }
 function paySheet({uid,amount,title,call,id}){
   vippsOpened=false;
-  modal('Pay '+title,`<div class="pay-person">${avatar(uid,'large')}<div><p>You owe ${esc(title)}</p><strong>${kr(amount)}</strong></div></div>${call==='due'?'':`<div class="field pay-amount"><label><span class="pay-label">Amount to pay (NOK)</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" value="${plain(amount)}" data-total="${amount}" aria-describedby="pay-left"></label><p id="pay-left" class="fine muted pay-left" aria-live="polite"></p></div>`}${vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${name(uid)}’s Vipps number</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn('Copy','copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${name(uid)} has not added a Vipps number yet.</p>`}<a class="vipps" href="${vippsLink(vippsOf(uid))}" data-action="vipps" data-number="${vippsOf(uid)||''}">Pay with <b>Vipps</b></a>${vippsOf(uid)?`<p class="fine muted pay-note vipps-help">Vipps opens on ${name(uid)}. Enter <b class="pay-now">${kr(amount)}</b> there. The amount is copied so you can paste it.</p>`:''}${btn('I’ve paid','paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}" data-total="${plain(amount)}"`,'paid-button')}<p class="fine muted pay-note">${name(uid)} confirms in Home. when the money arrives. Then the amount is cleared.</p>${formError}`,'pay-sheet');updatePay();
+  modal('Pay '+title,`<div class="pay-person">${avatar(uid,'large')}<div><p>You owe ${esc(title)}</p><strong>${kr(amount)}</strong></div></div>${call==='due'?'':`<div class="field pay-amount"><label><span class="pay-label">Amount to pay (NOK)</span><input name="amount" type="text" inputmode="decimal" autocomplete="off" value="${plain(amount)}" data-total="${amount}" aria-describedby="pay-left"></label><p id="pay-left" class="fine muted pay-left" aria-live="polite"></p></div>`}${vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${name(uid)}’s Vipps number</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn('Copy','copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${name(uid)} has not added a Vipps number yet.</p>`}<a class="vipps" href="${vippsLink(vippsOf(uid))}" data-action="vipps" data-number="${vippsOf(uid)||''}">Pay with <b>Vipps</b></a>${vippsOf(uid)?`<p class="fine muted pay-note vipps-help">Vipps opens on ${name(uid)}. Enter <b class="pay-now">${kr(amount)}</b> there. The amount is copied so you can paste it.</p><div class="vipps-qr">${qrSvg(vippsLink(vippsOf(uid)),'QR code that opens Vipps on '+name(uid))}<p class="fine muted">Scan with your phone’s camera. Vipps opens on ${name(uid)}. Enter <b class="pay-now">${kr(amount)}</b> there.</p></div>`:''}${btn('I’ve paid','paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}" data-total="${plain(amount)}"`,'paid-button')}<p class="fine muted pay-note">${name(uid)} confirms in Home. when the money arrives. Then the amount is cleared.</p>${formError}`,'pay-sheet');updatePay();
 }
 function choreForm(c){
   const repeats=[0,1,2,3,7,14,28];if(c&&!repeats.includes(c.repeat_days))repeats.push(c.repeat_days);
