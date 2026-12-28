@@ -9,7 +9,7 @@ const fmt=d=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).form
 const dateLabel=d=>`${d<day()?'Overdue · ':d===day()?'Today · ':''}${fmt(d)}`;
 const dateClass=d=>d<day()?'overdue':'';
 // Inline, because an <img> is fetched again on every render and blinks between pages. Same drawing as icon.svg.
-const logo='<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="#315b4b"/><path d="M17 29 32 16 47 29V47H36V35H28V47H17Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const logo='<svg viewBox="0 0 120 120" class="logo" aria-hidden="true"><g transform="translate(1 -1) rotate(10 60 60)"><rect x="80" y="12" width="18" height="35" rx="5" fill="#ffcb62"/><path transform="translate(0 7)" fill="#174d40" d="M10 55Q10 47 17 42L50 15Q60 7 70 15L103 42Q110 47 110 55V89Q110 101 97 101H23Q10 101 10 89Z"/><path fill="#46c393" d="M10 55Q10 47 17 42L50 15Q60 7 70 15L103 42Q110 47 110 55V89Q110 101 97 101H23Q10 101 10 89Z"/><g fill="#113e34"><rect x="33" y="48" width="12" height="21" rx="6"/><rect x="75" y="48" width="12" height="21" rx="6"/></g><path d="M47 77Q60 91 73 77" stroke="#113e34" stroke-width="7.5" stroke-linecap="round" fill="none"/></g></svg>';
 const brand=`<a class="brand" href="/" aria-label="Home.">${logo}Home.</a>`;
 let me=null,data=null,household=localStorage.getItem('home.household'),page='home',authMode='login',feedback='',viewError='';
 let noticeTimer;

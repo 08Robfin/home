@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/design/logo.svg" width="180" alt="Home."></p>
+<p align="center"><img src="frontend/icon.svg" width="94" alt="Home."></p>
 
 # Home.
 
