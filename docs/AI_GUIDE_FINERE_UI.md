@@ -29,7 +29,7 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 - **Only `funds.holder` writes the ledger**, including household owners and administrators. The server enforces it.
 - **Sent is not confirmed.** The payer marks a payment as sent; the recipient confirms it.
 - **Vipps numbers are personal data.** `users.vipps` is required in Settings and shown only to members of the same household. Keep it out of push, email, logs, audit entries and the export.
-- **Vipps only opens.** `vipps://` carries no amount or recipient; the payer copies the number from the sheet. Do not mark anything as paid from that tap.
+- **Vipps only opens.** The link opens Vipps on the person being paid, using the personal code format that Vipps documents (`qr.vipps.no/28/2/01/031/47<number>?v=1`) with the `vipps:` scheme. Vipps says the format may change, so the number is also copied. The amount is not in the link, because no such parameter is documented. Do not mark anything as paid from that tap.
 - **`turn` and `assignee` are different.** `turn` is the rotation slot; `assignee` is who does it now. `owed` holds one repaid turn per accepted swap.
 - **Push text has two versions.** `generic` must never contain names, titles or amounts. `detail` is used only when `notify_details` is on.
 - **A push event belongs in the same transaction** as the change it describes. Give it a stable key so a retry cannot send it twice.
@@ -57,7 +57,7 @@ Tested in Chromium with touch emulation, at 320 and 390 px, in light and dark mo
 - swiping, and vertical scrolling without accidental page changes
 - bottom sheets with the keyboard open
 - push arrival, the page it opens and the icon badge
-- the Vipps button, with and without Vipps installed
+- the Vipps button: does it open on the right person, with and without Vipps installed
 
 ## Open decisions for the maintainer
 
