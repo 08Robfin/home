@@ -12,9 +12,9 @@ Create an account, verify your email and start a household. If a flatmate has al
 On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**. Open **More** for the shared fund, house rules and settings. On a computer, use the sidebar.
 
 <p align="center">
-  <img src="docs/home/home.png" width="31%" alt="Home showing today's amounts and chores">
-  <img src="docs/home/payments.png" width="31%" alt="Amounts owed to each flatmate and the kitchen fund in dark mode">
-  <img src="docs/home/shopping.png" width="31%" alt="A shared shopping list with quantities and illustrated items">
+  <img src="docs/home/home.jpg" width="31%" alt="Home showing balances above a fjord and upcoming payments">
+  <img src="docs/home/payments.jpg" width="31%" alt="Amounts owed to flatmates and the house fund in dark mode">
+  <img src="docs/home/shopping.jpg" width="31%" alt="A shared shopping list with quantities and illustrated items">
 </p>
 
 ## A week at Maple House
@@ -28,12 +28,12 @@ On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**
 **Someone used the last of the coffee.** Add it to the shared list with a quantity. Everyone can check off purchases, clear checked items and add house rules for the next person who moves in.
 
 <p align="center">
-  <img src="docs/home/chores.png" width="31%" alt="Recurring chores with the next residents in rotation">
-  <img src="docs/home/fund.png" width="31%" alt="Kitchen fund with a coin jar and monthly contributions">
+  <img src="docs/home/chores.jpg" width="31%" alt="Recurring chores with the next residents in rotation">
+  <img src="docs/home/fund.jpg" width="31%" alt="House fund with a coin jar and monthly contributions">
   <img src="docs/home/rules.png" width="31%" alt="House rules for quiet hours, shelves and guests">
 </p>
 
-All screenshots come from a [demo household](docs/home/README.md).
+All screenshots use [synthetic demo households](docs/home/README.md).
 
 ## Payments and privacy
 
@@ -49,7 +49,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `9a26207` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The hosted build uses PR #2 at `a600330` with server-only fixes for contributions, rotation and queued notifications, plus the new app icons. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
