@@ -10,6 +10,8 @@
   --field: #f7f9f6;
   --error: #a52c28;
   --shadow: 0 6px 24px #183b2614;
+  --raised: 0 1px 2px #14241c0d, 0 12px 22px -14px #14241c38;
+  --scene-light: 1;
   --input-line: #7a8e80;
   --motion-menu: 280ms;
   --motion-menu-fade: 200ms;
@@ -25,14 +27,14 @@
   color-scheme: dark;
   --bg: #141b17; --surface: #1e2821; --ink: #e9f0e9; --muted: #afbbb1;
   --line: #354238; --accent: #acd1b6; --tint: #2c3e32; --field: #18211b;
-  --error: #ffaaa0; --shadow: 0 6px 24px #0003; --input-line: #75877a;
+  --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --scene-light: .8; --input-line: #75877a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #141b17; --surface: #1e2821; --ink: #e9f0e9; --muted: #afbbb1;
     --line: #354238; --accent: #acd1b6; --tint: #2c3e32; --field: #18211b;
-    --error: #ffaaa0; --shadow: 0 6px 24px #0003; --input-line: #75877a;
+    --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --scene-light: .8; --input-line: #75877a;
   }
 }
 * { box-sizing: border-box; }
@@ -108,14 +110,23 @@ main.settings-page { max-width: 800px; width: 100%; }
 .page-head > div { min-width: 0; }
 .page-head p { margin: 0; font-size: .875rem; }
 .page-head > button { flex: none; }
-.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 24px; background: var(--tint); border-radius: 16px; margin-bottom: 28px; }
+/* The balance is a picture card: paper layers under white text, lifted by a neutral shadow. No coloured glow. */
+.summary { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: center; gap: 36px; min-height: 200px; padding: 28px; margin-bottom: 28px; border-radius: 16px; color: #fff; background: #123c2d; box-shadow: 0 2px 3px #141d2414, 0 14px 24px -12px #14241c66; }
+.summary::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #0003; pointer-events: none; }
 .summary > div { min-width: 0; }
-.summary > div + div { border-left: 1px solid color-mix(in srgb, var(--accent) 16%, transparent); padding-left: 24px; }
-.summary span { display: block; color: var(--muted); font-size: .8125rem; margin-bottom: 8px; }
-.summary strong { display: block; font-size: clamp(1.2rem, 2.5vw, 1.9rem); letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.summary > div + div { border-left: 1px solid #ffffff3d; padding-left: 36px; }
+.summary span { display: block; color: #ffffffd9; font-size: .875rem; margin-bottom: 6px; }
+.summary strong { display: block; font-size: clamp(1.75rem, 2.8vw, 2.25rem); font-weight: 600; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Starts where the amounts end, so long numbers push the picture aside instead of covering it. */
+.landscape { position: absolute; z-index: -1; grid-column: 3 / auto; top: 0; left: -36px; width: calc(100% + 36px); height: 100%; background: radial-gradient(circle at 76% 32%, #e9e6b4, #a5d2ae 26%, #5da384 58%, #1d5a45); filter: brightness(var(--scene-light)); mask-image: linear-gradient(90deg, #0000, #000 min(220px, 60%)); }
+.landscape g { transform-origin: 70% 100%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .landscape g { transition: transform 900ms var(--ease-drawer); }
+  .summary:hover .far { transform: scale(1.015); } .summary:hover .mid { transform: scale(1.04); } .summary:hover .near { transform: scale(1.09); }
+}
 .split-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .split-layout > div { min-width: 0; }
-.section { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 20px; margin-bottom: 24px; min-width: 0; }
+.section { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; box-shadow: var(--raised); padding: 20px; margin-bottom: 24px; min-width: 0; }
 .section:has(> .row), .section:has(> .section-head), .section:has(> details), .section:has(> .payment-row) { padding: 0; }
 .section > h2, .section > form, .section > .fine, .section > .row-actions, .section > .history { margin-left: 0; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px 20px; }
@@ -296,10 +307,12 @@ form[data-method="fixed"] .share-amount { display: none; }
   .page-head h1 { margin: 0; }
   .page-head p { margin-top: 7px; font-size: .8125rem; }
   .page-head > button { font-size: .8125rem; padding: 10px 12px; }
-  .summary { padding: 20px; gap: 16px; border-radius: 16px; margin-bottom: 24px; }
+  /* Amounts on top, landscape below them. */
+  .summary { grid-template: auto minmax(110px, 1fr) / repeat(2, minmax(0, 1fr)); align-content: stretch; gap: 16px; min-height: 216px; padding: 20px; margin-bottom: 24px; }
   .summary > div + div { padding-left: 16px; }
-  .summary strong { font-size: clamp(1.1875rem, 5vw, 1.5rem); }
-  .summary span { font-size: .75rem; margin-bottom: 7px; }
+  .summary strong { font-size: clamp(1.25rem, 6.4vw, 1.75rem); }
+  .summary span { font-size: .8125rem; margin-bottom: 4px; }
+  .landscape { grid-area: 2 / auto; top: -32px; left: 0; width: 100%; height: calc(100% + 32px); mask-image: linear-gradient(#0000, #000 38%); }
   .section { margin-bottom: 22px; padding: 18px; }
   .section-head { padding: 10px 10px 6px 16px; }
   .section-head h2 { font-size: 1rem; }
@@ -452,7 +465,7 @@ form[data-method="fixed"] .share-amount { display: none; }
 .details-option { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 12px; }
 
 /* Shared fund */
-.fund-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 24px; margin-bottom: 24px; border-radius: 16px; background: var(--tint); }
+.fund-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 24px; margin-bottom: 24px; border-radius: 16px; background: var(--tint); box-shadow: var(--raised); }
 .fund-card h2 { margin-bottom: 4px; overflow-wrap: anywhere; } .fund-card p { margin: 6px 0 0; }
 .fund-balance { display: block; font-size: clamp(1.875rem, 6vw, 2.5rem); line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fund-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }

@@ -1,4 +1,4 @@
-import {icon,illustration,graphic,matchArt,expenseGraphic,fundPicture} from './art.js';
+import {icon,illustration,graphic,landscape,matchArt,expenseGraphic,fundPicture} from './art.js';
 import {createPager,sheetDismiss} from './swipe.js';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -169,7 +169,7 @@ function confirmSection(){
   return rows.length?`<section class="section"><div class="section-head"><h2>Confirm you received</h2></div>${rows.join('')}</section>`:'';
 }
 function fundSection(){const open=data.funds.filter(f=>!f.closed);return open.length?`<section class="section"><div class="section-head"><h2>Shared fund</h2></div>${open.map(f=>`<button type="button" class="payment-row" data-action="navigate" data-page="fund"><span class="item-symbol">${graphic('coins')}</span><span class="row-main"><span class="row-title">${esc(f.name)}</span><span class="meta">Held by ${name(f.holder)}</span></span><strong class="money ${f.balance<0?'overdue':''}">${kr(f.balance)}</strong><span class="chevron">${icon('next')}</span></button>`).join('')}</section>`:'';}
-function summary(){const t=totals();return `<div class="summary"><div><span>You owe</span><strong>${kr(t.owe)}</strong></div><div><span>Owed to you</span><strong>${kr(t.owed)}</strong></div></div>`;}
+function summary(){const t=totals();return `<div class="summary">${landscape}<div><span>You owe</span><strong>${kr(t.owe)}</strong></div><div><span>Owed to you</span><strong>${kr(t.owed)}</strong></div></div>`;}
 function renderHome(){
   const chores=data.chores.filter(c=>!c.done&&(c.assignee===me.user.id||c.swap_to===me.user.id)).slice(0,3);
   return heading('Home',new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(new Date()),graphic('house','page-graphic'))+pushPrompt()+summary()+`<div class="split-layout"><div>${toPaySection()}<section class="section"><div class="section-head"><h2>Your chores</h2>${btn('View all','navigate','data-page="chores"','quiet small')}</div>${chores.map(choreRow).join('')||empty('No chores due.')}</section></div><div>${confirmSection()}${fundSection()}<section class="section"><div class="section-head"><h2>Shopping</h2>${btn('Open list','navigate','data-page="shopping"','quiet small')}</div>${data.shopping.filter(s=>!s.checked).slice(0,3).map(s=>shoppingRow(s,false)).join('')||empty('Nothing on the list.')}</section></div></div>`;

@@ -64,7 +64,10 @@ At the owner’s explicit request, touch zoom and horizontal page/menu panning a
 
 - Pages follow the finger left and right on phones (up to 760 px), and the dock pill moves with them. Order: Home, Chores, Payments, Shopping. Fund, House rules and Settings swipe back only. Computers use the sidebar and never swipe.
 - Dialogs are bottom sheets on phones and can be pulled down by the header. They open without animation; only navigation moves by itself, and it respects reduced motion.
-- Colour graphics from the user’s set (tilted 10°) identify chores, expenses and the fund. `art.js` chooses them from the title in Norwegian or English. They are decorative: the text always carries the meaning. Controls use the upright line icons from the same set. The app logo is unchanged.
+- Colour graphics from the user’s set (tilted 10°) identify chores, expenses and the fund. `art.js` chooses them from the title in Norwegian or English. They are decorative: the text always carries the meaning. Controls use the upright line icons from the same set.
+- The app logo is the smiling house from `docs/home/mark.svg` on `main`. `frontend/icon.svg` is that file; the header draws the same shapes inline, and the PNG app icons place it on `#dff4e8`.
+- The balance on Home and Payments is a picture card, requested by the user with Penge’s landscape card as the reference: paper layers of hills, a fjord and a small house under white text. The picture starts where the amounts end, so long numbers never sit on top of it. This is the one place with a gradient sky. On a computer the layers move slightly apart under the mouse; reduced motion turns that off.
+- Cards are lifted by a neutral grey shadow (`--raised`). No coloured glow, and no lift on rows, fields or buttons.
 - The jar fills from the balance towards the fund’s goal. The amount and goal are always written next to it. Without a goal a piggy bank is shown instead.
 - The “settled” scene appears only when the resident’s repayments are confirmed and nothing is open.
 - Residents have a stable initial and colour within a household. Colour is never the only cue.

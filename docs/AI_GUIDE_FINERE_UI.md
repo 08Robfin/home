@@ -20,7 +20,7 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 | Routes: `pay`, `away`, `rules`, `funds`, `dues`, chore `edit` | `backend/server.mjs` |
 | Tables and additive columns | `backend/db.mjs` |
 | Swipe between pages, pull sheet down | `frontend/swipe.js` |
-| Title-to-artwork mapping | `frontend/art.js` |
+| Title-to-artwork mapping, landscape on the balance card | `frontend/art.js` |
 | Supplied artwork and jar, used unchanged | `frontend/icons.js`, `frontend/jar.js` |
 
 ## Rules to keep
@@ -60,6 +60,5 @@ Tested in Chromium with touch emulation, at 320 and 390 px, in light and dark mo
 
 ## Open decisions for the maintainer
 
-- `main` says the project is discontinued. Is this branch wanted?
 - Should the interface stay in English?
 - Should fund changes require an administrator, or is any member allowed to create a fund, as now?
