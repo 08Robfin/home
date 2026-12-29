@@ -21,7 +21,9 @@ On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**
 
 ## A week at Maple House
 
-**Monday is bathroom day.** Alex can open **Week plan** to see upcoming turns and absences. A chore can follow a fixed order or go to someone with a lighter workload. Mark yourself away to hand off eligible chores, or ask a flatmate to swap. In a fixed rotation, an accepted swap can be paid back on a later turn.
+**Monday is bathroom day.** Alex can open **Week plan** to see upcoming turns and absences. A chore can follow a fixed order or go to someone with a lighter workload. Mark yourself away to hand off eligible chores.
+
+Under **Your chores**, choose **Swap or ask for help**. Pick a flatmate and select **Nothing in return** for one-time cover, or choose one of their chores to trade. Both assignments stay in place until they accept. Only the assigned person can check off a chore. Rotation skips the last person when another participant is available.
 
 **Nora bought groceries.** Split 846 kr three ways and each person’s share is 282 kr. You can also pick participants, enter percentages or set individual amounts. Attach a receipt, set up monthly bills and record partial repayments. Use **Only due now** to leave future expenses out. Partial payments cover the earliest due dates first. Payments stay visible until confirmed. Fully paid expenses move to **Settled**, with receipts still available.
 
@@ -55,7 +57,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through `2d372b7` in PR #2, including partial payments and desktop QR codes. It also has server-only fixes for invitations, contributions, rotation and notification delivery. The week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through `2d372b7` in PR #2, including partial payments and desktop QR codes. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
