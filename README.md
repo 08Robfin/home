@@ -49,6 +49,14 @@ On a phone, the shortcut opens Vipps. The orange **Pay with Vipps** button inclu
 
 Records and receipts are shared with members of the relevant household. Members can export a date range as JSON, including recurring bill details and optional receipt files. Vipps profile numbers stay out of the export. Home needs a connection to load private data and save changes.
 
+## Account and recovery
+
+In [hosted Home](https://home.robfin.no/), open **Settings → Account** to crop or remove your profile photo. Enter your current password to change your email address or password. Changes take effect immediately and sign you out on other devices.
+
+Double-check a new address before saving. It immediately becomes your sign-in and recovery address. Verify it to enable email reminders and automatically see invitations sent to that address.
+
+Forgot your password? Choose **Forgot password?** on the sign-in screen. The link sent to your email works once and expires after one hour.
+
 ## Install on your phone
 
 On iPhone, use Safari → Share → Add to Home Screen. Keep **Open as Web App** enabled if shown. On Android, choose **Install app** or **Add to Home screen** in the browser menu.
@@ -57,7 +65,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through [PR #3](https://github.com/08Robfin/home/pull/3) at `8976c39`, including partial payments, desktop QR codes and page links. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes from [PR #3](https://github.com/08Robfin/home/pull/3) at `53eca66` and [PR #4](https://github.com/08Robfin/home/pull/4) at `9f275fe`, including partial payments, desktop QR codes and page links. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
