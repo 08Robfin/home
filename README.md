@@ -21,7 +21,7 @@ A mobile-first app for shared chores, expenses and shopping. Create an account, 
 | Shared fund | One member holds the real account and records money in and out; everyone sees the balance, the history and their recurring contribution |
 | House rules | Keep an ordered list of what the household has agreed on |
 | Shopping | Keep one shared list with quantities and checked items |
-| Accounts | Verified email registration and password reset through Resend |
+| Accounts | Verified email registration and password reset through Resend; change password, email and profile picture in Settings |
 | Notifications | Email and per-device push; separate chore/payment lead times and clock times, time zone and optional overdue reminders; immediate push for chores, payments, the fund, shopping and house rules |
 
 The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. On a phone, swipe between pages and the menu pill follows; on a computer, use the sidebar. Zoom stays fixed on touch. Household data is private to its members. Home records repayments; it does not move money or connect to a bank. The Vipps button only opens the Vipps app on the person you pay.
@@ -61,7 +61,7 @@ Open `http://localhost:3000`. Development data goes into ignored `data/home.sqli
 node --test tests/*.test.mjs
 ```
 
-Automated checks cover authentication, tenant isolation, invitations, exact allocations, repayments, receipts, recurrence, shopping, CSRF, reminder timing, DST, subscription isolation, encryption and delivery retries. Provider calls are mocked. A separate approved live Gmail smoke test verified delivery and link behavior; its temporary accounts and records were removed.
+Automated checks cover authentication, password and email changes, profile pictures, tenant isolation, invitations, exact allocations, repayments, receipts, recurrence, shopping, CSRF, reminder timing, DST, subscription isolation, encryption and delivery retries. Provider calls are mocked. A separate approved live Gmail smoke test verified delivery and link behavior; its temporary accounts and records were removed.
 
 ## Running it yourself
 

@@ -38,7 +38,7 @@ export function issueToken(db,{user=null,kind,recipient,household=null,origin,in
   db.prepare('INSERT INTO tokens VALUES(?,?,?,?,?,?,?)').run(digest,user,kind,recipient,household,expires,now());
   const link=`${origin}/#${kind}=${raw}`;
   const householdName=kind==='invite'?db.prepare('SELECT name FROM households WHERE id=?').get(household)?.name:null;
-  const subject=kind==='verify'?'Verify your email for Home.':kind==='reset'?'Reset your Home. password':`Join ${householdName} on Home.`;
-  const body=kind==='invite'?`${inviter||'A household member'} invited you to join ${householdName} on Home.\n\n${link}\n\nSign in or register with this email address to accept. This invitation expires in 7 days.\n\nIf you were not expecting this invitation, you can ignore this email.`:`${kind==='verify'?'Verify your email address':'Reset your password'} using this link. It expires in ${kind==='reset'?'1 hour':'24 hours'}.\n\n${link}\n\nIf you did not request this, you can ignore this email.`;
+  const subject=kind==='verify'?'Verify your email for Home.':kind==='email'?'Confirm your new email for Home.':kind==='reset'?'Reset your Home. password':`Join ${householdName} on Home.`;
+  const body=kind==='invite'?`${inviter||'A household member'} invited you to join ${householdName} on Home.\n\n${link}\n\nSign in or register with this email address to accept. This invitation expires in 7 days.\n\nIf you were not expecting this invitation, you can ignore this email.`:`${kind==='verify'?'Verify your email address':kind==='email'?'Confirm this as the email address for your Home. account':'Reset your password'} using this link. It expires in ${kind==='reset'?'1 hour':'24 hours'}.\n\n${link}\n\nIf you did not request this, you can ignore this email.`;
   enqueue(db,{key:`${kind}:${digest}`,to:recipient,subject,body});
 }

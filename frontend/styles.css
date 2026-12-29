@@ -434,6 +434,9 @@ form[data-method="fixed"] .share-amount { display: none; }
 .avatar { width: 36px; height: 36px; flex: none; }
 .avatar.tiny { width: 24px; height: 24px; font-size: .6875rem; }
 .avatar.large { width: 56px; height: 56px; font-size: 1.375rem; }
+.avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.account-picture { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.account-picture .avatar { margin-right: 4px; }
 .turns { display: flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--muted); }
 .turns svg { width: 14px; height: 14px; flex: none; }
 .turns-label { font-size: .75rem; margin-right: 4px; }

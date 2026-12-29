@@ -6,7 +6,7 @@ import {pushKeys,validateSubscription,queuePush} from './push.mjs';
 import {CATEGORIES,attention,everyone,notify} from './notify.mjs';
 import {fundRoute,fundsFor,fundBlocksDeparture} from './funds.mjs';
 import {handOver,nextOccurrence,swapDebt,upcomingTurns} from './rotation.mjs';
-import { id,now,token,hash,fail,text,email,vippsNumber,date,money,allocate,passwordHash,passwordCheck,issueToken,today,nextMonth } from './domain.mjs';
+import { id,now,token,hash,fail,text,email,vippsNumber,date,money,allocate,passwordHash,passwordCheck,enqueue,issueToken,today,nextMonth } from './domain.mjs';
 
 export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://localhost:3000',secure=origin.startsWith('https:')}={}) {
   const get=(sql,...args)=>db.prepare(sql).get(...args), all=(sql,...args)=>db.prepare(sql).all(...args), run=(sql,...args)=>db.prepare(sql).run(...args);
@@ -14,7 +14,8 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
   const cookie=(res,value,maxAge=2592000)=>res.setHeader('Set-Cookie',`home_session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure?'; Secure':''}`);
   const audit=(h,u,action,record)=>run('INSERT INTO audit(household_id,actor,action,record_id,created) VALUES(?,?,?,?,?)',h,u,action,record,now());
   function rate(key,max,window=3600000) { const t=now(); transaction(db,()=>{run('DELETE FROM rate_limits WHERE expires<?',t);const row=get('SELECT * FROM rate_limits WHERE key=?',key);if(row&&row.count>=max)fail('Too many requests. Try again later.',429);run('INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1',key,t+window);}); }
-  function auth(req,verified=true) { const raw=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('home_session='))?.slice(13); const u=raw&&get('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?',hash(raw),now()); if(!u)fail('Sign in to continue.',401);if(verified&&!u.verified)fail('Verify your email address first.',403);return u; }
+  const sessionToken=req=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('home_session='))?.slice(13);
+  function auth(req,verified=true) { const raw=sessionToken(req); const u=raw&&get('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?',hash(raw),now()); if(!u)fail('Sign in to continue.',401);if(verified&&!u.verified)fail('Verify your email address first.',403);return u; }
   function membership(h,u,role=false) { const m=get('SELECT * FROM members WHERE household_id=? AND user_id=?',h,u.id);if(!m)fail('Household not found.',404); if(role&&m.role==='member')fail('An administrator is required.',403);return m; }
   function member(h,userId) { if(typeof userId!=='string'||!get('SELECT 1 FROM members WHERE household_id=? AND user_id=?',h,userId))fail('Choose a current household member.');return userId; }
   function object(table,h,record) {const row=get(`SELECT * FROM ${table} WHERE id=? AND household_id=?`,record,h);if(!row)fail('Record not found.',404);return row;}
@@ -26,6 +27,12 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     const rotation=Array.isArray(body.rotation)?body.rotation:[];if(rotation.length>50||new Set(rotation).size!==rotation.length)fail('Choose distinct rotation members.');rotation.forEach(uid=>member(h,uid));
     const mode=body.rotation_mode??'order';if(!['order','fair'].includes(mode))fail('Choose how the chore rotates.');
     return {title:text(body.title,160),assignee:member(h,body.assignee),due:date(body.due),repeat,rotation:repeat?rotation:[],mode};
+  }
+  function moveEmail(userId,address) {
+    if(get('SELECT 1 FROM users WHERE email=?',address))fail('This email address cannot be used.');
+    run("UPDATE mail SET status='failed',body='',error='Email changed' WHERE recipient=(SELECT email FROM users WHERE id=?) AND event_key LIKE 'reminder:%' AND status IN ('pending','processing')",userId);
+    run('UPDATE users SET email=? WHERE id=?',address,userId);
+    run("DELETE FROM tokens WHERE user_id=? AND kind IN ('verify','reset')",userId); // Links in the old inbox stop working.
   }
   function canDepart(h,userId) {
     const fundReason=fundBlocksDeparture(db,h,userId);if(fundReason)fail(fundReason);
@@ -50,14 +57,14 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       if(!await passwordCheck(body.password,u?.password||dummy)||!u)fail('Email or password is incorrect.',401);
       const raw=token();run('INSERT INTO sessions VALUES(?,?,?)',hash(raw),u.id,now()+2592000000);cookie(res,raw);return {ok:true};
     }
-    if(path==='/api/auth/logout'&&method==='POST') { const u=auth(req,false);const raw=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('home_session='))?.slice(13);run('DELETE FROM sessions WHERE hash=? AND user_id=?',hash(raw),u.id);cookie(res,'',0);return {ok:true}; }
+    if(path==='/api/auth/logout'&&method==='POST') { const u=auth(req,false);run('DELETE FROM sessions WHERE hash=? AND user_id=?',hash(sessionToken(req)),u.id);cookie(res,'',0);return {ok:true}; }
     if(['/api/auth/forgot','/api/auth/resend'].includes(path)&&method==='POST') {
       const address=email(body.email);rate(path+address,3);const u=get('SELECT * FROM users WHERE email=?',address);
       if(u&&(path.endsWith('forgot')||!u.verified))transaction(db,()=>issueToken(db,{user:u.id,recipient:address,kind:path.endsWith('forgot')?'reset':'verify',origin}));return {message:'If the account is eligible, an email is on its way.'};
     }
-    if(['/api/auth/verify','/api/auth/reset'].includes(path)&&method==='POST') {
-      const kind=path.endsWith('reset')?'reset':'verify';const digest=hash(text(body.token,100));const pw=kind==='reset'?await passwordHash(body.password):null;
-      transaction(db,()=>{const t=get('SELECT * FROM tokens WHERE hash=? AND kind=? AND expires>?',digest,kind,now());if(!t)fail('This link has expired or has already been used. Request a new one.');if(kind==='verify')run('UPDATE users SET verified=1 WHERE id=?',t.user_id);else {run('UPDATE users SET password=? WHERE id=?',pw,t.user_id);run('DELETE FROM sessions WHERE user_id=?',t.user_id);run('DELETE FROM push_subscriptions WHERE user_id=?',t.user_id);}run('DELETE FROM tokens WHERE user_id=? AND kind=?',t.user_id,kind);});return {message:kind==='verify'?'Email verified. You can sign in.':'Password changed. Sign in with your new password.'};
+    if(['/api/auth/verify','/api/auth/email','/api/auth/reset'].includes(path)&&method==='POST') {
+      const kind=path.split('/').at(-1);const digest=hash(text(body.token,100));const pw=kind==='reset'?await passwordHash(body.password):null;
+      transaction(db,()=>{const t=get('SELECT * FROM tokens WHERE hash=? AND kind=? AND expires>?',digest,kind,now());if(!t)fail('This link has expired or has already been used. Request a new one.');if(kind==='verify')run('UPDATE users SET verified=1 WHERE id=?',t.user_id);else if(kind==='email')moveEmail(t.user_id,t.email);else {run('UPDATE users SET password=? WHERE id=?',pw,t.user_id);run("DELETE FROM tokens WHERE user_id=? AND kind='email'",t.user_id);run('DELETE FROM sessions WHERE user_id=?',t.user_id);run('DELETE FROM push_subscriptions WHERE user_id=?',t.user_id);}run('DELETE FROM tokens WHERE user_id=? AND kind=?',t.user_id,kind);});return {message:kind==='verify'?'Email verified. You can sign in.':kind==='email'?'Email changed. Use the new address to sign in.':'Password changed. Sign in with your new password.'};
     }
     const u=auth(req,false);
     if(path==='/api/me'&&method==='GET')return {user:{id:u.id,email:u.email,name:u.name,vipps:u.vipps,verified:!!u.verified,reminders:!!u.reminders,reminder_days:u.reminder_days,reminder_time:u.reminder_time,reminder_zone:u.reminder_zone,chore_reminder_days:u.chore_reminder_days,chore_reminder_time:u.chore_reminder_time,payment_reminder_days:u.payment_reminder_days,payment_reminder_time:u.payment_reminder_time,reminder_chores:!!u.reminder_chores,reminder_payments:!!u.reminder_payments,reminder_overdue:!!u.reminder_overdue,...Object.fromEntries([...CATEGORIES,'details'].map(k=>['notify_'+k,!!u['notify_'+k]])),attention:u.verified?attention(db,u.id):0},households:all('SELECT h.id,h.name,m.role FROM households h JOIN members m ON m.household_id=h.id WHERE m.user_id=? ORDER BY h.created',u.id)};
@@ -84,6 +91,33 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       });return {ok:true};
     }
     if(!u.verified)fail('Verify your email address first.',403);
+    if(['/api/password','/api/email'].includes(path)&&method==='POST') {
+      const address=path==='/api/email'?email(body.email):null;if(address===u.email)fail('This is already your email address.');
+      rate('password:'+u.id,10,900000);if(!await passwordCheck(body.password,u.password))fail('Your current password is incorrect.');
+      if(address) {
+        rate('change-email:'+u.id,5);
+        transaction(db,()=>{
+          run("DELETE FROM tokens WHERE user_id=? AND kind='email'",u.id);
+          if(!get('SELECT 1 FROM users WHERE email=?',address))issueToken(db,{user:u.id,kind:'email',recipient:address,origin});
+          enqueue(db,{key:'email-change:'+id(),to:u.email,subject:'Your Home. email is being changed',body:`Someone signed in to your Home. account asked to change its email address to ${address}. It changes when the link sent to that address is opened.\n\nIf this was not you, choose “Forgot password?” on the sign-in page now. A new password stops the change.\n\n${origin}/`});
+        });
+        return {message:`If ${address} can be used, a link is on its way there. Open it to finish. Until then, your email stays ${u.email}.`}; // Never says whether another account has the address.
+      }
+      const pw=await passwordHash(body.new_password);
+      transaction(db,()=>{
+        if(!run('UPDATE users SET password=? WHERE id=? AND password=?',pw,u.id,u.password).changes)fail('Your password was just changed. Sign in again.',409);
+        // Other devices are signed out, and stop getting this account's notifications.
+        run('DELETE FROM sessions WHERE user_id=? AND hash<>?',u.id,hash(sessionToken(req)));run('DELETE FROM push_subscriptions WHERE user_id=? AND endpoint<>?',u.id,typeof body.endpoint==='string'?body.endpoint:'');
+        run("DELETE FROM tokens WHERE user_id=? AND kind IN ('reset','email')",u.id);
+        enqueue(db,{key:'password-changed:'+id(),to:u.email,subject:'Your Home. password was changed',body:`The password for your Home. account was changed.\n\nIf this was not you, choose “Forgot password?” on the sign-in page now.\n\n${origin}/`});
+      });return {ok:true};
+    }
+    if(path==='/api/picture'&&method==='POST') {
+      rate('picture:'+u.id,30);const image=Buffer.from(typeof body.data==='string'&&body.data.length<=140000?body.data:'','base64');
+      if(image[0]!==255||image[1]!==216||image[2]!==255)fail('Use a JPEG picture up to 100 KB.');
+      run('INSERT INTO pictures VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data,updated=excluded.updated',u.id,image,now());return {ok:true};
+    }
+    if(path==='/api/picture'&&method==='DELETE'){run('DELETE FROM pictures WHERE user_id=?',u.id);return {ok:true};}
     if(path==='/api/push/key'&&method==='GET')return {publicKey:pushKeys(db).public_key};
     if(path==='/api/push/subscribe'&&method==='POST') {
       rate('push-subscribe:'+u.id,30);const s=validateSubscription(body.subscription);
@@ -101,8 +135,10 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     if(!['GET','HEAD'].includes(method))rate('write:'+u.id,240,60000);
     if(route===''&&method==='GET') {
       const expenses=all('SELECT * FROM expenses WHERE household_id=? ORDER BY created DESC',h).map(e=>({...e,shares:all('SELECT * FROM shares WHERE expense_id=?',e.id),settlements:all('SELECT * FROM settlements WHERE expense_id=? ORDER BY created',e.id),receipt:!!get('SELECT 1 FROM receipts WHERE expense_id=?',e.id)}));
-      return {household:get('SELECT * FROM households WHERE id=?',h),role:m.role,members:all('SELECT u.id,u.name,u.email,u.vipps,m.role,a.until AS away_until FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN absences a ON a.household_id=m.household_id AND a.user_id=m.user_id AND a.until>=? WHERE m.household_id=? ORDER BY m.role,u.name',today(),h),chores:all('SELECT * FROM chores WHERE household_id=? ORDER BY done,due,created',h).map(c=>({...c,rotation:JSON.parse(c.rotation),upcoming:upcomingTurns(db,c)})),expenses,funds:fundsFor(db,h),rules:all('SELECT * FROM rules WHERE household_id=? ORDER BY position,created',h),shopping:all('SELECT * FROM shopping WHERE household_id=? ORDER BY checked,created',h),bills:all('SELECT id,title,next_due,active FROM bills WHERE household_id=? ORDER BY next_due',h),invitations:m.role==='member'?[]:all('SELECT hash AS id,email,expires FROM tokens WHERE household_id=? AND kind=\'invite\' AND expires>?',h,now()),audit:all('SELECT a.*,u.name FROM audit a JOIN users u ON u.id=a.actor WHERE household_id=? ORDER BY a.id DESC LIMIT 100',h)};
+      return {household:get('SELECT * FROM households WHERE id=?',h),role:m.role,members:all('SELECT u.id,u.name,u.email,u.vipps,m.role,a.until AS away_until,p.updated AS picture FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN pictures p ON p.user_id=m.user_id LEFT JOIN absences a ON a.household_id=m.household_id AND a.user_id=m.user_id AND a.until>=? WHERE m.household_id=? ORDER BY m.role,u.name',today(),h),chores:all('SELECT * FROM chores WHERE household_id=? ORDER BY done,due,created',h).map(c=>({...c,rotation:JSON.parse(c.rotation),upcoming:upcomingTurns(db,c)})),expenses,funds:fundsFor(db,h),rules:all('SELECT * FROM rules WHERE household_id=? ORDER BY position,created',h),shopping:all('SELECT * FROM shopping WHERE household_id=? ORDER BY checked,created',h),bills:all('SELECT id,title,next_due,active FROM bills WHERE household_id=? ORDER BY next_due',h),invitations:m.role==='member'?[]:all('SELECT hash AS id,email,expires FROM tokens WHERE household_id=? AND kind=\'invite\' AND expires>?',h,now()),audit:all('SELECT a.*,u.name FROM audit a JOIN users u ON u.id=a.actor WHERE household_id=? ORDER BY a.id DESC LIMIT 100',h)};
     }
+    const picture=route.match(/^members\/([\w-]+)\/picture$/);
+    if(picture&&method==='GET'){const p=get('SELECT p.data FROM pictures p JOIN members m ON m.user_id=p.user_id WHERE m.household_id=? AND m.user_id=?',h,picture[1]);if(!p)fail('Picture not found.',404);res.setHeader('Content-Type','image/jpeg');res.end(Buffer.from(p.data));return undefined;}
     if(route==='export'&&method==='GET')return {household:get('SELECT * FROM households WHERE id=?',h),expenses:all('SELECT * FROM expenses WHERE household_id=?',h).map(e=>({...e,shares:all('SELECT * FROM shares WHERE expense_id=?',e.id),settlements:all('SELECT * FROM settlements WHERE expense_id=?',e.id)})),chores:all('SELECT * FROM chores WHERE household_id=?',h),shopping:all('SELECT * FROM shopping WHERE household_id=?',h),rules:all('SELECT * FROM rules WHERE household_id=? ORDER BY position',h),funds:fundsFor(db,h,{full:true}),audit:all('SELECT * FROM audit WHERE household_id=?',h)};
     if(route==='rename'&&method==='POST'){membership(h,u,true);run('UPDATE households SET name=? WHERE id=?',text(body.name,100),h);return {ok:true};}
     if(route==='invite'&&method==='POST') {membership(h,u,true);rate('invite:'+u.id,20);const recipient=email(body.email);if(get('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.household_id=? AND u.email=?',h,recipient))fail('This person is already a member.');transaction(db,()=>{issueToken(db,{kind:'invite',recipient,household:h,origin,inviter:u.name});audit(h,u.id,'invitation.sent',recipient);});return {ok:true};}

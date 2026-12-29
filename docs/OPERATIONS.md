@@ -18,7 +18,7 @@ Reminders are opt-in under Settings: email per account and push per browser inst
 
 ## Backups and restore
 
-Run `python3 scripts/backup.py /absolute/private/backup-directory` on the host. It takes an online SQLite snapshot, checks integrity and retains 30 days. The database contains receipts as well as household data, password hashes, sessions, pending link tokens and outbox messages; treat every backup as private. Backups deliberately exclude the Resend credential. Keep a separate secure copy of deployment configuration and use the VM's off-server backup for disaster recovery.
+Run `python3 scripts/backup.py /absolute/private/backup-directory` on the host. It takes an online SQLite snapshot, checks integrity and retains 30 days. The database contains receipts and profile pictures as well as household data, password hashes, sessions, pending link tokens and outbox messages; treat every backup as private. Backups deliberately exclude the Resend credential. Keep a separate secure copy of deployment configuration and use the VM's off-server backup for disaster recovery.
 
 To restore: stop `app` and `mail-worker`, preserve the current volume, restore a verified backup as `/data/home.sqlite` in the `home_home_data` volume, remove stale WAL/SHM files only while both services are stopped, and ensure UID 1000 ownership and a 0700 data directory. Before bringing the app online, clear `sessions`, `tokens` and any unsent `mail` from the restored database to prevent old credentials or notifications becoming active again. Restart and verify `/api/health`. Rehearse against an isolated temporary database before touching production.
 

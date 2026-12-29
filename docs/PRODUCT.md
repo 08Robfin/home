@@ -16,7 +16,7 @@ Home. is a multi-household utility with private data per household. It should re
 Calendar, buffer ledger, maintenance requests, furniture ownership, move-out checklist and document references. Do not store signed contracts or financial credentials in GitHub. Home Assistant integration is optional.
 
 ## Registration and households
-- Register with email and password; verify email via Resend before creating or joining a household. Support sign-in, password reset and resend verification.
+- Register with email and password; verify email via Resend before creating or joining a household. Support sign-in, password reset and resend verification. Signed-in people can change their password, email and profile picture.
 - Any verified account can create a named household, becoming its owner, or accept an invitation sent to its email. Support multiple memberships and a household switcher; no global household directory.
 - Owners can invite, revoke pending invitations, manage members and transfer ownership. Members can leave; define treatment of outstanding obligations before departure. Invitations expire, are single-use and match the verified recipient email.
 - Proposed roles: owner, admin and member. Exact role capabilities require review. Never expose one household's data to another.

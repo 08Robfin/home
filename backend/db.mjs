@@ -37,6 +37,7 @@ export function openDb(path = process.env.DATABASE_PATH || './data/home.sqlite')
     CREATE TABLE IF NOT EXISTS fund_dues(id TEXT PRIMARY KEY,fund_id TEXT NOT NULL REFERENCES funds(id),user_id TEXT NOT NULL REFERENCES users(id),amount INTEGER NOT NULL CHECK(amount>0),due TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'due' CHECK(status IN ('due','sent','confirmed','waived')),created INTEGER NOT NULL,updated INTEGER,UNIQUE(fund_id,user_id,due));
     CREATE TABLE IF NOT EXISTS fund_entries(id TEXT PRIMARY KEY,fund_id TEXT NOT NULL REFERENCES funds(id),amount INTEGER NOT NULL CHECK(amount<>0),party TEXT NOT NULL,note TEXT NOT NULL,date TEXT NOT NULL,created_by TEXT NOT NULL REFERENCES users(id),due_id TEXT REFERENCES fund_dues(id),reverses TEXT UNIQUE REFERENCES fund_entries(id),created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS fund_household ON funds(household_id);
+    CREATE TABLE IF NOT EXISTS pictures(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,data BLOB NOT NULL,updated INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS fund_entry_fund ON fund_entries(fund_id,date);
   `);
   // Additive, restart-safe migration for existing installations; defaults preserve opt-in state.
