@@ -84,8 +84,19 @@ let pendingToken=fragment.has('verify')?{kind:'verify',value:fragment.get('verif
 if(fragment.has('invite'))sessionStorage.setItem('home.invite',fragment.get('invite'));
 // Notifications open the page they are about.
 function openTarget(params){const p=params.get('open'),h=params.get('h');if(h)household=h;return Object.hasOwn(PAGES,p)?p:'home';}
-if(fragment.has('open'))page=openTarget(fragment);
-if(location.hash)history.replaceState(null,'',location.pathname);
+// Every page has its own link, such as /#chores, so a refresh stays on it. Home is plain /.
+const pageHash=p=>p==='home'?'':'#'+p;
+function linkedPage(){const p=location.hash.slice(1)||'home';return Object.hasOwn(PAGES,p)?p:null;}
+// The installed app keeps no back history: swiping from the screen edge already changes page there.
+function linkPage(replace=installed()){if(location.hash!==pageHash(page))history[replace?'replaceState':'pushState'](null,'',location.pathname+pageHash(page));}
+page=fragment.has('open')?openTarget(fragment):linkedPage()||'home';
+linkPage(true); // Also takes email tokens out of the address bar.
+window.addEventListener('hashchange',()=>{
+  if(location.hash.includes('=')){location.reload();return;} // Email and notification links are read when the app starts.
+  const next=linkedPage();if(!next){linkPage(true);return;}if(next===page)return;
+  if(!me||pendingToken){page=next;return;}
+  closeModal();show(next,false);
+});
 
 async function api(path,body,method=body===undefined?'GET':'POST') {
   if(!navigator.onLine)throw new Error('You are offline. Reconnect to save changes.');
@@ -141,7 +152,8 @@ function renderAuth(){
 const pageContent=p=>({home:renderHome,chores:renderChores,payments:renderPayments,fund:renderFund,shopping:renderShopping,rules:renderRules,settings:renderSettings}[p])();
 function render(animateNav=false){
   if(!me||pendingToken){renderAuth();return;}
-  const nav=Object.keys(PAGES).map(n=>`<button class="nav-button ${page===n?'active':''}" data-action="navigate" data-page="${n}" ${page===n?'aria-current="page"':''}>${icon(n)}<span>${PAGES[n]}</span></button>`).join('');
+  linkPage();
+  const nav=Object.keys(PAGES).map(n=>`<a class="nav-button ${page===n?'active':''}" href="/${pageHash(n)}" data-action="navigate" data-page="${n}" ${page===n?'aria-current="page"':''}>${icon(n)}<span>${PAGES[n]}</span></a>`).join('');
   const dock=TABS.map(n=>`<button class="nav-button ${tabOf(page)===n?'active':''}" data-action="navigate" data-page="${n}" ${page===n?'aria-current="page"':''}>${icon(n)}<span>${PAGES[n]}</span></button>`).join('');
   let content;
   if(!me.user.verified)content=heading('Verify your email')+`<p>Check your inbox before creating or joining a household.</p>${btn('Resend verification','resend-logged','','primary')} ${btn('Check verification','reload')}`;
@@ -327,7 +339,7 @@ document.addEventListener('click',async event=>{
   try{
     if(action==='close'){closeModal();return;}
     if(action==='auth'){pendingToken=null;feedback='';authMode=button.dataset.mode;renderAuth();return;}
-    if(action==='navigate'){navigate(button.dataset.page);return;}
+    if(action==='navigate'){if(button.href){if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();}navigate(button.dataset.page);return;}
     if(action==='more'){showMore();return;}
     if(action==='households'){
       modal('Households','<div class="household-list">'+me.households.map(h=>'<button type="button" class="household-option '+(h.id===household?'selected':'')+'" data-action="switch-household" data-id="'+esc(h.id)+'" '+(h.id===household?'aria-current="true"':'')+'><span class="household-initial" aria-hidden="true">'+esc(h.name[0].toUpperCase())+'</span><span>'+esc(h.name)+'</span><span class="household-check">'+(h.id===household?icon('check'):'')+'</span></button>').join('')+'</div><div class="record-menu separated">'+btn('Create household','create-household')+'</div>','household-menu');return;

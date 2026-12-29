@@ -39,7 +39,7 @@ This describes a contribution. It does not authorize a merge or a deployment; th
 
 - **New push event:** call `tell(...)` in the route, using one of `CATEGORIES`. A new category also needs a `notify_*` column in `db.mjs` and a switch in `renderSettings`.
 - **New frontend module:** add it to `staticFiles` in `server.mjs` and `SHELL` in `sw.js`, then raise `CACHE`.
-- **New page:** add it to `PAGES` and `pageContent` in `app.js`. Add it to `TABS` only if it should be in the phone dock and swipe order.
+- **New page:** add it to `PAGES` and `pageContent` in `app.js`. Its link is `/#` plus the name in `PAGES`; `linkPage` keeps the address in step, so set `page` and render instead of changing the address yourself. Add it to `TABS` only if it should be in the phone dock and swipe order.
 - **Artwork for a word:** add the Norwegian and English word to `subjects` in `art.js`.
 - **Styles:** the CSP blocks `style="..."` in markup. Use a class, or `element.style` from JavaScript.
 

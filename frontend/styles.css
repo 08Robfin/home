@@ -79,6 +79,8 @@ p { margin-bottom: 18px; }
 .sidebar .brand { margin: 0 12px 40px; }
 .sidebar nav { display: grid; gap: 6px; }
 .nav-button { display: flex; align-items: center; gap: 12px; border: 0; background: transparent; color: var(--muted); font-weight: 550; padding: 12px 16px; text-align: left; }
+a.nav-button { min-height: 44px; border-radius: 10px; line-height: 1.35; text-decoration: none; }
+a.nav-button:active { opacity: .72; }
 .nav-button.active { color: var(--accent); background: var(--tint); }
 .nav-button svg, .icon-button svg, .complete-button svg, .complete-mark svg, .item-symbol svg { width: 22px; height: 22px; flex: none; }
 .workspace { grid-column: 2; min-width: 0; }

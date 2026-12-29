@@ -24,7 +24,7 @@ A mobile-first app for shared chores, expenses and shopping. Create an account, 
 | Accounts | Verified email registration and password reset through Resend |
 | Notifications | Email and per-device push; separate chore/payment lead times and clock times, time zone and optional overdue reminders; immediate push for chores, payments, the fund, shopping and house rules |
 
-The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. On a phone, swipe between pages and the menu pill follows; on a computer, use the sidebar. Zoom stays fixed on touch. Household data is private to its members. Home records repayments; it does not move money or connect to a bank. The Vipps button only opens the Vipps app on the person you pay.
+The app has light, dark and system appearance, a floating mobile navigation menu and a desktop layout. On a phone, swipe between pages and the menu pill follows; on a computer, use the sidebar. Each page has its own link, such as `/#chores`, so refreshing keeps you on it. Zoom stays fixed on touch. Household data is private to its members. Home records repayments; it does not move money or connect to a bank. The Vipps button only opens the Vipps app on the person you pay.
 
 ![Light and dark appearances of the real Home mobile app](docs/screenshots/appearance.jpg)
 
