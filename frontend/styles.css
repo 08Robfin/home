@@ -208,7 +208,8 @@ legend { padding: 0; margin-bottom: 12px; font-weight: 600; font-size: .9375rem;
 .push-settings h3 { margin: 0 0 8px; }
 .push-settings p { max-width: 52ch; }
 .push-settings .row-actions { justify-content: flex-start; }
-.update-banner { position: fixed; z-index: 100; top: calc(12px + var(--safe-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 20px #0002; font-size: .875rem; }
+.update-banner { position: fixed; z-index: 100; top: calc(12px + var(--safe-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 20px #0002; font-size: .875rem; }
+.update-banner button { flex: none; }
 .section:has(> .section-head) > .settings-form, .section:has(> .section-head) > form { margin: 20px; }
 .section > .row-actions { margin-top: 16px; }
 .member-role { color: var(--muted); text-transform: capitalize; font-size: .875rem; }
@@ -378,6 +379,10 @@ form[data-method="fixed"] .share-amount { display: none; }
   .auth { margin: 0 auto; padding: calc(36px + var(--safe-top)) 24px; }
   .auth .brand { margin-bottom: 36px; }
   #notice:not(:empty) { bottom: calc(96px + var(--safe-bottom)); }
+  /* Above the dock, so the header stays usable. Toasts and the end of the page make room for it. */
+  .update-banner { top: auto; bottom: calc(96px + var(--safe-bottom)); }
+  body:has(.update-banner) #notice:not(:empty) { bottom: calc(172px + var(--safe-bottom)); }
+  body:has(.update-banner) main.content { padding-bottom: calc(184px + var(--safe-bottom)); }
 }
 @media (max-width: 350px) {
   main.content, .topbar { padding-inline: 16px; }
