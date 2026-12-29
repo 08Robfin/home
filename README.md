@@ -7,11 +7,11 @@
 
 ## Move in
 
-Create an account and verify your email. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
+Create an account with your email and Norwegian Vipps number, then verify your email. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
 
 Already in a household? Tap its name to find invitations or switch homes. Owners and admins can open **Invite & manage invitations** to check status, resend an invitation or revoke it.
 
-On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**. Open **More** for the shared fund, house rules and settings. On a computer, use the sidebar.
+On your phone, swipe between **Home**, **Chores**, **Payments** and **Shopping**. Open **More** for the shared fund, house rules and settings. On a computer, use the sidebar. Each page has its own link, such as [Chores](https://home.robfin.no/#chores) or [Payments](https://home.robfin.no/#payments). Refreshing keeps you on that page. Browser Back and Forward work between pages.
 
 <p align="center">
   <img src="docs/home/home.jpg" width="31%" alt="Home showing balances above a fjord and upcoming payments">
@@ -57,7 +57,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through `2d372b7` in PR #2, including partial payments and desktop QR codes. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes through [PR #3](https://github.com/08Robfin/home/pull/3) at `8976c39`, including partial payments, desktop QR codes and page links. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
