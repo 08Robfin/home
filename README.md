@@ -68,4 +68,8 @@ Use Node.js 24 or later. Open [localhost:3000](http://localhost:3000). Home uses
 
 [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Contributor guide](CONTRIBUTING.md)
 
+## Credits
+
+Thanks to [@hyperit123](https://github.com/hyperit123) for contributing the shared fund, chore rotation improvements, house rules, push notification updates, mobile swiping, and Vipps payment improvements in [PR #2](https://github.com/08Robfin/home/pull/2). The hosted version incorporates work from that PR.
+
 This project has been discontinued and is no longer actively developed or maintained. No public license has been selected.
