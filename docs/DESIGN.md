@@ -70,5 +70,5 @@ At the owner’s explicit request, touch zoom and horizontal page/menu panning a
 - Cards are lifted by a neutral grey shadow (`--raised`). No coloured glow, and no lift on rows, fields or buttons.
 - The jar fills from the balance towards the fund’s goal. The amount and goal are always written next to it. Without a goal a piggy bank is shown instead.
 - The “settled” scene appears only when the resident’s repayments are confirmed and nothing is open.
-- Residents have a stable initial and colour within a household, or their own picture. Colour is never the only cue, and the name is always written next to it.
+- Residents have a stable initial and colour within a household, or their own picture. Colour is never the only cue.
 - Text fields start empty with a grey example where one helps. Fill in a real value only when it is saved data or a safe default, such as today’s date.
