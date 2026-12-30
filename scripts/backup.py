@@ -19,7 +19,7 @@ try:
     with sqlite3.connect('file:'+str(target)+'?mode=ro',uri=True) as db:
         if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Backup integrity check failed')
     cutoff=datetime.datetime.now().timestamp()-30*86400
-    for old in destination.glob('home-*.sqlite'):
+    for old in destination.glob('home-*.sqlite*'):
         if old.is_file() and old.stat().st_mtime<cutoff:old.unlink()
     print('Home backup completed; integrity check passed.')
 finally:

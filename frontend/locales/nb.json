@@ -839,5 +839,9 @@
   "list.kept": "Lagret {{time}}. Andre kan ha endret lista etterpå. Du kan ikke endre den herfra.",
   "Still waiting for Home …": "Venter fortsatt på svar fra Home …",
   "PNG, JPEG or PDF · large photos are made smaller": "PNG, JPEG eller PDF · store bilder gjøres mindre",
-  "Amount copied. Paste it in Vipps.": "Beløpet er kopiert. Lim det inn i Vipps."
+  "Amount copied. Paste it in Vipps.": "Beløpet er kopiert. Lim det inn i Vipps.",
+  "Terms": "Vilkår",
+  "Privacy": "Personvern",
+  "Privacy and terms": "Personvern og vilkår",
+  "By creating an account, you confirm that you are at least 18 and accept the terms.": "Når du oppretter konto, bekrefter du at du har fylt 18 år og godtar vilkårene."
 }

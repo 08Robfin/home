@@ -1,5 +1,5 @@
 // The name follows the contents of SHELL. After changing any of them, run: node scripts/shell-version.mjs --write
-const CACHE='home-shell-665834a143f0';
+const CACHE='home-shell-b6806d3039f7';
 const SHELL=['/','/styles.css','/app.js','/entry.js','/language.js','/i18n.js','/i18next.js','/lang-nb.json','/lang-nn.json','/lang-en.json','/lang-se.json','/pictures.js','/art.js','/icons.js','/jar.js','/swipe.js','/amount.js','/qr.js','/vipps-pay.png','/vipps-no.png','/icon.svg','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(path=>new Request(path,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

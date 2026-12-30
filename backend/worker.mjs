@@ -25,6 +25,8 @@ export function schedule(db,origin) {
     db.prepare("UPDATE mail SET status='failed',body='',error='Delivery window expired' WHERE status IN ('pending','processing') AND created<?").run(now()-23*3600000);
     db.prepare('DELETE FROM shopping_undo WHERE expires<?').run(now());
     db.prepare('DELETE FROM rate_limits WHERE expires<?').run(now());
+    // Promised on /personvern: addresses of people who were invited are not kept forever.
+    db.prepare('DELETE FROM invite_status WHERE expires<?').run(now()-90*86400000);
     db.prepare("DELETE FROM mail WHERE status IN ('sent','failed') AND created<?").run(now()-30*86400000);
   });
 }

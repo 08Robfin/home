@@ -2,11 +2,9 @@ const el=id=>document.getElementById(id);
 const still=matchMedia('(prefers-reduced-motion: reduce)'),calm=()=>still.matches||document.body.classList.contains('calm');
 function route(){
 const hash=location.hash.slice(1);
-if(!['','start','funksjoner','sporsmal','personvern','vilkar'].includes(hash)){location.reload();return}
-const page=['personvern','vilkar'].includes(hash)?hash:'start';
-document.querySelectorAll('main>section,main>div').forEach(s=>s.hidden=s.id!==page);
-document.body.classList.toggle('other',page!=='start');
-document.title='Home. – '+(page==='start'?'En enklere hverdag i kollektivet':el(page).querySelector('h1').textContent);
+if(['personvern','vilkar'].includes(hash)){location.replace('/'+hash);return}
+if(!['','start','funksjoner','sporsmal'].includes(hash)){location.reload();return}
+document.title='Home. – En enklere hverdag i kollektivet';
 if(hash==='sporsmal'||hash==='funksjoner')el(hash).scrollIntoView();else scrollTo(0,0);
 }
 window.onhashchange=route;route();
