@@ -5,9 +5,13 @@
 
 [![The chore rotation and a kitchen fund with 2,960 kr saved towards a 5,000 kr goal](docs/home/cover.png)](https://home.robfin.no/)
 
+## Languages
+
+Choose Bokmål, Nynorsk, English or Northern Sámi under Settings → Account. Nynorsk and Northern Sámi are awaiting language review. [Contribute translations](https://github.com/08Robfin/home/blob/feat/household-app/docs/TRANSLATING.md).
+
 ## Move in
 
-Create an account with your email and Norwegian Vipps number, then verify your email. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
+Sign in with your preview account, or follow an invitation and verify your email. Public registration will open later. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
 
 Already in a household? Tap its name to find invitations or switch homes. Owners and admins can open **Invite & manage invitations** to check status, resend an invitation or revoke it.
 
@@ -65,7 +69,7 @@ Choose light, dark or system appearance. Under **Settings → Notifications**, s
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the earlier release. [PR #2](https://github.com/08Robfin/home/pull/2) contains the fund, rotation, push and navigation changes. The [hosted version](https://home.robfin.no/) includes changes from [PR #3](https://github.com/08Robfin/home/pull/3) at `53eca66` and [PR #4](https://github.com/08Robfin/home/pull/4) at `9f275fe`, including partial payments, desktop QR codes and page links. It also has server-only fixes for invitations, contributions, rotation and notification delivery. One-time cover, two-chore trades, the week plan, illustration picker, grouped payment history, expanded export and automatic Vipps recipient link on mobile are specific to the hosted version. The instructions below start the public base version.
+The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the app, worker and tests. It incorporates changes from PRs #2, #3 and #4. Self-hosted installations support registration. The hosted preview requires an invitation to create a new account.
 
 ```sh
 git clone --branch feat/household-app https://github.com/08Robfin/home.git
