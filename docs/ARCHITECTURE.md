@@ -36,6 +36,6 @@ The same background worker processes a separate durable push outbox. Subscriptio
 
 ## Browser and operations
 
-The service worker caches only the static shell. Authenticated API data and receipts use no-store responses. Offline editing is deferred. Shared records refresh every 20 seconds when visible and idle; background refresh does not replace an open form or expanded expense.
+The service worker caches only the static shell. Authenticated API data and receipts use no-store responses. The app keeps one private copy itself: the last confirmed shopping list, read-only, in local storage until sign-out. Offline editing is deferred. Shared records refresh every 20 seconds when visible and idle; background refresh does not replace an open form or expanded expense.
 
 The backup helper uses SQLite's online backup API and verifies integrity. Receipts are part of the snapshot; server credentials are separate and excluded. See [operations](OPERATIONS.md) for restore procedures, limits and the operator-managed deletion process. Automated tests use synthetic data and a mocked provider; they never send live email or query production household records.

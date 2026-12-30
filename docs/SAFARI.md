@@ -1,6 +1,6 @@
 # Safari Home Screen app
 
-Home uses HTTPS, a stable manifest identity, standalone display, app icons, safe-area padding and a service worker. API data and receipts stay outside the offline cache. These are implementation choices, not a claim that browser testing replaces a real iPhone check.
+Home uses HTTPS, a stable manifest identity, standalone display, app icons, safe-area padding and a service worker. API data and receipts stay outside the offline cache, except the last confirmed shopping list, which is kept until sign-out. These are implementation choices, not a claim that browser testing replaces a real iPhone check.
 
 ## Install and enable notifications
 
@@ -22,7 +22,7 @@ Notifications are a daily summary, not an exact alarm. Connectivity, Focus/Do No
 - Navigate with VoiceOver and larger text. Check labels, selected states, focus return and dialog dismissal.
 - Enable from a tap, receive a test while backgrounded/closed, tap to reopen Home and inspect blocked permission. Disable, sign out and reset password; verify subscriptions are revoked as documented.
 - Save a near-future reminder schedule using synthetic data; verify the correct channel/category, local time and lead date, with no repeated scheduling after worker restart.
-- Disconnect the network. Confirm the public shell can load after an online visit, private records are not cached and writes fail honestly. Reconnect and verify refresh.
+- Disconnect the network. Confirm the public shell can load after an online visit, the last shopping list shows with its time and cannot be changed, other private records are not cached and writes fail honestly. Reconnect and verify refresh.
 - Leave a form open during a new release. Confirm an explicit reload prompt appears and the form is not replaced automatically. Reload and verify the new version.
 
 Automated coverage includes the RFC encryption vector, signature verification, tenant/subscription isolation, timing, DST, retries and expiry. Chromium viewport checks cover 320 px and ordinary phone widths. Physical iPhone/APNs delivery remains unverified until a maintainer performs the above device checks. Never use residents' real data or publish their notification previews as evidence.

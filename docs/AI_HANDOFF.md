@@ -68,7 +68,7 @@ On iOS/iPadOS 16.4+, push requires a Home Screen web app and permission requeste
 - Do not read, print, commit or screenshot secrets, real household data, email bodies, link tokens, production environment files or database backups. Public example/test addresses must be synthetic.
 - Scope every record and participant to authorized current membership on the server. UI visibility is not authorization. Preserve cookie, origin/CSRF, rate-limit, receipt and invite protections.
 - Preserve integer øre and exact split totals. Sent is not confirmed; never turn a ledger action into simulated payment processing.
-- API data and receipts are no-store and are never cached by the service worker. Offline editing is not implemented. Show a useful connection error and never claim an offline save succeeded.
+- API data and receipts are no-store and are never cached by the service worker. Only the last confirmed shopping list is kept on the device, read-only (see “shell cache, saved list and sign-in”). Offline editing is not implemented. Show a useful connection error and never claim an offline save succeeded.
 - Cache updates require an explicit reload when an old app is open, rather than replacing a form mid-edit. Check for updates when returning to the foreground.
 - Back up before deployment/migration. Never use `docker compose down -v`. Additive migrations must work on existing volumes and repeated startup. The backup contains private VAPID material as well as financial/account data; keep it restricted.
 - Only the mail worker mounts the Resend credential. Keep the existing proxy host/network and server-only configuration. Deployment to a different host or any access expansion needs maintainer authorization.
@@ -137,3 +137,11 @@ Tests cover independent lead/time settings, migration and repeated startup, old-
 - Payments has two tabs. “To settle” lists people and amounts; “History” lists every expense, so nothing is shown twice in one view.
 - Use `dots()` for facts separated by “·”. It hides a dot that would otherwise start a line on a narrow phone.
 - Do not put `border-top` on a fieldset: browsers draw it through the legend.
+
+## 2026-12-30: shell cache, saved list and sign-in
+
+- The service worker now serves the app shell from its cache first. The cache name is a hash of the files: after changing anything in `SHELL`, run `node scripts/shell-version.mjs --write`. `tests/shell.test.mjs` fails if you forget.
+- The server compresses public files and answers with `ETag`. API answers are still `no-store`.
+- `home.list` in local storage holds the last confirmed shopping list (household name, titles, quantities, checks). It is read-only, shows when it was saved, and is removed on sign-out or when the sign-in has expired. Nothing can be changed offline.
+- Opening Home extends the sign-in to 30 days from now, written at most once a day.
+- Receipt images over 700 kB are redrawn on the phone at about four megapixels. PDFs are sent as they are, up to 5 MB.

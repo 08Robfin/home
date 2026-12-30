@@ -365,7 +365,6 @@
   "Overdue": "Overdue",
   "Overview": "Overview",
   "Owed to you": "Owed to you",
-  "PNG, JPEG or PDF · up to 5 MB": "PNG, JPEG or PDF · up to 5 MB",
   "Page": "Page",
   "Paid": "Paid",
   "Paid by / pay to": "Paid by / pay to",
@@ -836,5 +835,8 @@
   "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} changed {{arg1}}. Your share is {{arg2}} from {{arg3}}.",
   "To settle": "To settle",
   "Not settled": "Not settled",
-  "You lose access to this household’s chores, payments and lists.": "You lose access to this household’s chores, payments and lists."
+  "You lose access to this household’s chores, payments and lists.": "You lose access to this household’s chores, payments and lists.",
+  "list.kept": "Saved {{time}}. Others may have changed the list since. You can’t change it here.",
+  "Still waiting for Home …": "Still waiting for Home …",
+  "PNG, JPEG or PDF · large photos are made smaller": "PNG, JPEG or PDF · large photos are made smaller"
 }

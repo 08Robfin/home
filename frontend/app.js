@@ -25,7 +25,22 @@ let me=null,data=null,household=localStorage.getItem('home.household'),page='hom
 let noticeTimer,sequence=0,switching=false,version='',settingsTab='Account',weekOffset=0,overviewRequested=false;
 let lastVisit=0,visitKey='',extraExpenses=[],nextPage=null;
 const draft=()=>!!$('dialog[open] form, dialog[open].pay-sheet, #app form[data-dirty]');
+// The last list the server confirmed, readable in a shop without signal. It leaves the phone on sign-out.
+const LIST='home.list';
+function keepList(){
+  if(!data){localStorage.removeItem(LIST);return;}
+  try{localStorage.setItem(LIST,JSON.stringify({name:data.household.name,at:Date.now(),items:data.shopping.map(s=>({title:s.title,quantity:s.quantity,checked:!!s.checked}))}));}catch{ /* Storage is full. The older list keeps its own time. */ }
+}
+function showKeptList(message){
+  let list;try{list=JSON.parse(localStorage.getItem(LIST));}catch{}
+  if(!Array.isArray(list?.items)||Date.now()-list.at>2592000000)return false;
+  const time=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(list.at);
+  const row=s=>`<div class="row shopping-item ${s.checked?'done':''}"><label class="shopping-row"><input type="checkbox" disabled ${s.checked?'checked':''}><span class="row-main"><span class="row-title">${esc(s.title)}</span>${s.quantity?`<span class="meta">${esc(s.quantity)}</span>`:''}</span></label>${matchArt(s.title)?graphic(matchArt(s.title)):''}</div>`;
+  $('#app').innerHTML=`<main class="kept-list" id="main">${brand}<h1>${tr("Shopping")}</h1><p class="feedback" role="status">${esc(message)}</p><p class="fine muted">${esc(list.name)} · ${tr('list.kept',{time})}</p><section class="section">${list.items.map(row).join('')||empty(tr("Nothing on the list yet."),'shopping-list')}</section>${btn(tr("Try again"),'reload','','primary')}</main>`;
+  return true;
+}
 function signOut(){
+  localStorage.removeItem(LIST);
   sequence++;switching=false;checks.clear();closeModal();$('#dialog').replaceChildren();$('#notice').replaceChildren();
   me=data=household=null;version=visitKey='';extraExpenses=[];page='home';settingsTab='Account';linkPage(true);document.title='Home.';render();
 }
@@ -203,6 +218,19 @@ pictureInput.addEventListener('change',async()=>{
   try{await api('/picture',{data:await squarePicture(file)});notify(tr("Picture saved."));await reload();}catch(e){notify(e.message);}finally{pictureInput.value='';}
 });
 // Cropped and redrawn here, so the original photo and its location never leave the device.
+// Phone photos are often far larger than a receipt needs. About four megapixels keeps small print readable.
+async function smallerReceipt(file){
+  if(!file.type.startsWith('image/')||file.size<700000)return file;
+  const url=URL.createObjectURL(file);
+  try{
+    const image=new Image();image.src=url;await image.decode();
+    const {naturalWidth:w,naturalHeight:h}=image,scale=Math.min(1,Math.sqrt(4e6/(w*h))),canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.imageSmoothingQuality='high';
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    const small=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));
+    return small&&small.size<file.size?small:file;
+  }catch{return file;}finally{URL.revokeObjectURL(url);}
+}
 async function squarePicture(file){
   const url=URL.createObjectURL(file);
   try{
@@ -784,7 +812,7 @@ async function reload({quiet=false,target=household,to=null}={}){
     if(fresh!==data){extraExpenses=[];nextPage=fresh?.more||null;}
     for(const [sid,c] of checks)if(c.sent<seq)checks.delete(sid);
     me=account;data=fresh;household=selected;version=etag;if(to)page=to;
-    localStorage.setItem('home.household',household||'');viewError='';
+    localStorage.setItem('home.household',household||'');keepList();viewError='';
     if(data){
       const key='home.seen.'+me.user.id+'.'+household;
       if(visitKey!==key){visitKey=key;lastVisit=Number(localStorage.getItem(key)??data.audit[0]?.id??0);}
@@ -798,10 +826,10 @@ async function reload({quiet=false,target=household,to=null}={}){
     if(overviewRequested&&data&&!pendingToken&&!$('#dialog').open){overviewRequested=false;await overview();}
   }catch(e){
     if(seq!==sequence)return;
-    if(e.status===401){if(me)signOut();else render();}
+    if(e.status===401){localStorage.removeItem(LIST);if(me)signOut();else render();}
     else if(!quiet){
       if(data)notify(e.message+` ${tr("Still showing")} `+data.household.name+'.');
-      else $('#app').innerHTML=`<main class="auth" id="main">${brand}<h1>${tr("Couldn’t load Home.")}</h1><p class="error">${esc(e.message)}</p>${btn(tr("Try again"),'reload','','primary')}</main>`;
+      else if(!showKeptList(e.message))$('#app').innerHTML=`<main class="auth" id="main">${brand}<h1>${tr("Couldn’t load Home.")}</h1><p class="error">${esc(e.message)}</p>${btn(tr("Try again"),'reload','','primary')}</main>`;
     }
   }finally{if(seq===sequence)switching=false;}
 }
@@ -874,7 +902,7 @@ document.addEventListener('submit',async event=>{
     if(type==='swap')await api(`/h/${household}/chores/${form.dataset.id}/swap`,{...values,exchange:form.elements.exchange.value});
     if(type==='reassign')await api(`/h/${household}/chores/${form.dataset.id}/reassign`,values);
     if(type==='shopping'||type==='edit-shopping')await api(`/h/${household}/shopping${type==='edit-shopping'?'/'+form.dataset.id:''}`,{...values,previous:type==='edit-shopping'?{title:values.oldTitle,quantity:values.oldQuantity}:undefined});
-    if(type==='receipt'){const file=form.elements.receipt.files[0];if(!file||file.size>5*1024*1024)throw new Error(tr("Select a receipt up to 5 MB."));const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file);});await api(`/h/${household}/expenses/${form.dataset.id}/receipt`,{mime:file.type,data:content});}
+    if(type==='receipt'){const chosen=form.elements.receipt.files[0],file=chosen&&await smallerReceipt(chosen);if(!file||file.size>5*1024*1024)throw new Error(tr("Select a receipt up to 5 MB."));const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file);});await api(`/h/${household}/expenses/${form.dataset.id}/receipt`,{mime:file.type,data:content});}
     form._signature=null;
     if(type==='shopping'){
       // Anything typed while the item was being saved is the next item.
@@ -1030,7 +1058,7 @@ document.addEventListener('click',async event=>{
     if(action==='accept-invite'){const r=await api('/invitations/accept',button.dataset.invitation?{invitationId:button.dataset.invitation}:{token:button.dataset.token});sessionStorage.removeItem('home.invite');closeModal();await reload({target:r.id,to:'home'});return;}
     if(action==='add-chore'){choreForm();return;}
     if(action==='add-expense'){expenseForm();return;}
-    if(action==='receipt'){modal(tr("Attach receipt"),`<form data-form="receipt" data-id="${record}"><div class="field"><label>${tr("PNG, JPEG or PDF · up to 5 MB")}<input name="receipt" type="file" accept="image/png,image/jpeg,application/pdf" required></label></div>${actions(tr("Upload receipt"))}</form>`);return;}
+    if(action==='receipt'){modal(tr("Attach receipt"),`<form data-form="receipt" data-id="${record}"><div class="field"><label>${tr("PNG, JPEG or PDF · large photos are made smaller")}<input name="receipt" type="file" accept="image/png,image/jpeg,application/pdf" required></label></div>${actions(tr("Upload receipt"))}</form>`);return;}
     if(action==='swap'){swapForm(data.chores.find(c=>c.id===record));return;}
     if(action==='reassign'){modal(tr("Give to someone else"),`<form data-form="reassign" data-id="${record}">${select(tr("Assign to"),'user_id',memberOptions())}${actions(tr("Save"))}</form>${btn(tr("Stop repeating and rotating"),'stop-chore',`data-id="${record}"`,'quiet danger')}`);return;}
     if(action==='edit-shopping'){const s=data.shopping.find(s=>s.id===record);modal(tr("Edit item"),`<form data-form="edit-shopping" data-id="${record}">${field(tr("Item"),'title','text',s.title,`required maxlength="160" placeholder="${tr("e.g. Milk")}"`)}${field(tr("Quantity"),'quantity','text',s.quantity,`maxlength="40" placeholder="${tr("e.g. 2 l")}"`)}<input type="hidden" name="oldTitle" value="${esc(s.title)}"><input type="hidden" name="oldQuantity" value="${esc(s.quantity)}">${actions()}</form>`);return;}
@@ -1065,7 +1093,7 @@ $('#dialog').addEventListener('close',()=>$('.mobile-more')?.removeAttribute('da
 $('#dialog').addEventListener('click',event=>{if(event.target!==$('#dialog'))return;const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)leaveDialog();});
 $('#dialog').addEventListener('cancel',event=>{if(event.target!==$('#dialog'))return;event.preventDefault();leaveDialog();});
 sheetDismiss($('#dialog'),leaveDialog);
-setInterval(()=>{if(me&&document.visibilityState==='visible'&&!$('#dialog').open&&!$('input:focus,textarea:focus,select:focus,details[open]'))reload({quiet:true});},20000);
+setInterval(()=>{if((me||$('.kept-list'))&&document.visibilityState==='visible'&&!$('#dialog').open&&!$('input:focus,textarea:focus,select:focus,details[open]'))reload({quiet:true});},20000);
 if('serviceWorker'in navigator){
   let activating=false,controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!controlled){controlled=true;return;}if(activating)return;activating=true;if(draft()){notify(tr("Update ready. Finish your form, then reload."));return;}location.reload();});
   navigator.serviceWorker.addEventListener('message',async e=>{
@@ -1081,7 +1109,8 @@ if('serviceWorker'in navigator){
   navigator.serviceWorker.register('/sw.js').then(reg=>{serviceRegistration=reg;const offer=()=>{updateWaiting=reg.waiting;if(updateWaiting){let bar=$('#app-update');if(!bar){bar=document.createElement('div');bar.id='app-update';bar.className='update-banner';bar.setAttribute('role','status');bar.innerHTML=`<span>${tr("A Home. update is ready.")}</span>`+btn(tr("Reload"),'update-app');document.body.append(bar);}}};if(reg.waiting)offer();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',()=>{if(reg.waiting&&navigator.serviceWorker.controller)offer();});});}).catch(()=>{pushState='unsupported';});
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){backFromVipps();serviceRegistration?.update().catch(()=>{});if(me){reload({quiet:true});checkPush();}}});
-await reload();
+const slowStart=setTimeout(()=>{if(!me&&!pendingToken)showKeptList(tr("Still waiting for Home …"));},3000);
+await reload();clearTimeout(slowStart);
 
 // Keep the app within the visible area when Safari's keyboard changes its viewport.
 function syncViewport(){const viewport=window.visualViewport;document.documentElement.style.setProperty('--app-height',(viewport?.height||innerHeight)+'px');document.documentElement.style.setProperty('--viewport-top',(viewport?.offsetTop||0)+'px');}

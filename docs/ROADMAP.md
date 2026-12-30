@@ -20,6 +20,7 @@
 - [x] Queued check-offs, preserved drafts, warnings before discarding a form and readable connection errors.
 - [x] Undo a completed chore, withdraw or confirm a whole repayment at once, editable recurring bills, two-week default due date, and Back closes dialogs.
 - [x] Calmer Home and Payments: earliest deadline first, “To settle” and “History”, and two columns on a computer.
+- [x] Read the shopping list without a connection, quicker start, sign-in that lasts while you use Home, and smaller receipt photos.
 
 ## Next
 - [ ] Undo completed chores and withdraw a payment marked as sent.
@@ -36,6 +37,6 @@
 - [ ] Keep a backup outside the server and test recovery from it.
 
 ## Later, only if useful
-A shopping list that can be read offline, faster startup, automatic session renewal, shrinking large receipt images, offline editing with conflict resolution, furniture ownership, calendar, buffer ledger, maintenance and move-out. Prioritize these from resident feedback.
+Offline editing with conflict resolution, furniture ownership, calendar, buffer ledger, maintenance and move-out. Prioritize these from resident feedback.
 
 Physical iPhone installation and push delivery still need checking on a real device. See [SAFARI.md](SAFARI.md).

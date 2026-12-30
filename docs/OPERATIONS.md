@@ -38,7 +38,7 @@ An explicitly approved live Gmail smoke test on 2026-11-26 confirmed Inbox recei
 - Expenses are immutable after creation; void an unsettled mistake and add a correction. Sent or confirmed repayments prevent voiding. Only the named recipient confirms or rejects a repayment.
 - There is no banking integration, automatic transfer, offline editing, furniture ownership ledger or account/household deletion flow. A server operator must handle deletion and retention requests after resolving shared records. Do not upload signed contracts or bank credentials.
 - Authentication limits are persistent. Because forwarded IP headers are not trusted, the proxy's authentication limit is shared (60 requests per 15 minutes), with additional per-email limits. This is suitable for a small deployment; review it before larger-scale public promotion.
-- The service worker caches only the static application shell; private API responses and receipts are never cached. An offline shell can open, but requires connectivity to sign in and retrieve data.
+- The service worker caches only the static application shell; private API responses and receipts are never cached. Without a connection the app opens and shows the last confirmed shopping list, read-only. Everything else requires connectivity.
 
 ## Push operations
 

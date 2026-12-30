@@ -14,4 +14,6 @@ async function welcome(){
   await import('./welcome.js');
   return true;
 }
-if(!await welcome().catch(()=>false))await import('./app.js');
+// Someone who was signed in last time goes straight to the app, which also works without a connection.
+const returning=localStorage.getItem('home.list')!==null;
+if(returning||!await welcome().catch(()=>false))await import('./app.js');

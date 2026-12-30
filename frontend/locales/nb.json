@@ -365,7 +365,6 @@
   "Overdue": "Forfalt",
   "Overview": "Oversikt",
   "Owed to you": "Til gode",
-  "PNG, JPEG or PDF · up to 5 MB": "PNG, JPEG eller PDF · maks 5 MB",
   "Page": "Side",
   "Paid": "Betalt",
   "Paid by / pay to": "Betalt av / betal til",
@@ -836,5 +835,8 @@
   "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} endret «{{arg1}}». Din andel er {{arg2}} fra {{arg3}}.",
   "To settle": "Å gjøre opp",
   "Not settled": "Ikke gjort opp",
-  "You lose access to this household’s chores, payments and lists.": "Du mister tilgang til husstandens oppgaver, betalinger og lister."
+  "You lose access to this household’s chores, payments and lists.": "Du mister tilgang til husstandens oppgaver, betalinger og lister.",
+  "list.kept": "Lagret {{time}}. Andre kan ha endret lista etterpå. Du kan ikke endre den herfra.",
+  "Still waiting for Home …": "Venter fortsatt på svar fra Home …",
+  "PNG, JPEG or PDF · large photos are made smaller": "PNG, JPEG eller PDF · store bilder gjøres mindre"
 }

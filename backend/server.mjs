@@ -3,7 +3,9 @@ import {pictures} from '../frontend/pictures.js';
 import {once,cleanAudit,expensesFor,archive,ledger,pageOffset,shop,remember,undoable} from './views.mjs';
 import {cancelInvitation} from './domain.mjs';
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile,stat } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { openDb, transaction } from './db.mjs';
 import {pushKeys,validateSubscription,queuePush} from './push.mjs';
@@ -19,6 +21,11 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
   const audit=(h,u,action,record)=>run('INSERT INTO audit(household_id,actor,action,record_id,created) VALUES(?,?,?,?,?)',h,u,action,record,now());
   function rate(key,max,window=3600000) { const t=now(); transaction(db,()=>{run('DELETE FROM rate_limits WHERE expires<?',t);const row=get('SELECT * FROM rate_limits WHERE key=?',key);if(row&&row.count>=max)fail('Too many requests. Try again later.',429);run('INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1',key,t+window);}); }
   const sessionToken=req=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('home_session='))?.slice(13);
+  // Opening Home keeps you signed in for another 30 days. Written at most once a day.
+  function extendSession(req,res){
+    const raw=sessionToken(req),until=now()+2592000000;
+    if(run('UPDATE sessions SET expires=? WHERE hash=? AND expires>? AND expires<?',until,hash(raw),now(),until-86400000).changes)cookie(res,raw);
+  }
   function auth(req,verified=true) { const raw=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('home_session='))?.slice(13); const u=raw&&get('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?',hash(raw),now()); if(!u)fail('Sign in to continue.',401);if(verified&&!u.verified)fail('Verify your email address first.',403);return u; }
   function membership(h,u,role=false) { const m=get('SELECT * FROM members WHERE household_id=? AND user_id=?',h,u.id);if(!m)fail('Household not found.',404); if(role&&m.role==='member')fail('An administrator is required.',403);return m; }
   function member(h,userId) { if(typeof userId!=='string'||!get('SELECT 1 FROM members WHERE household_id=? AND user_id=?',h,userId))fail('Choose a current household member.');return userId; }
@@ -81,6 +88,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       WHERE t.kind='invite' AND t.email=? AND t.expires>?
       AND NOT EXISTS(SELECT 1 FROM members WHERE household_id=h.id AND user_id=?)
       ORDER BY t.created DESC`,u.email,now(),u.id):[];
+    if(path==='/api/me'&&method==='GET')extendSession(req,res);
     if(path==='/api/me'&&method==='GET')return {invitations:pendingInvites().map(t=>({id:hash('inbox:'+t.hash),name:t.name})),user:{id:u.id,language:u.language,email:u.email,email_unconfirmed:!!u.email_unconfirmed,name:u.name,vipps:u.vipps,verified:!!u.verified,reminders:!!u.reminders,reminder_days:u.reminder_days,reminder_time:u.reminder_time,reminder_zone:u.reminder_zone,chore_reminder_days:u.chore_reminder_days,chore_reminder_time:u.chore_reminder_time,payment_reminder_days:u.payment_reminder_days,payment_reminder_time:u.payment_reminder_time,reminder_chores:!!u.reminder_chores,reminder_payments:!!u.reminder_payments,reminder_overdue:!!u.reminder_overdue,...Object.fromEntries([...CATEGORIES,'details'].map(k=>['notify_'+k,!!u['notify_'+k]])),attention:u.verified?attention(db,u.id):0},households:all('SELECT h.id,h.name,m.role FROM households h JOIN members m ON m.household_id=h.id WHERE m.user_id=? ORDER BY h.created',u.id)};
     if(path==='/api/language'&&method==='POST'){
       if(!validLanguage(body.language))fail('Invalid language.');
@@ -391,6 +399,14 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     fail('Not found.',404);
   }
   const staticFiles={'/entry.js':'entry.js','/welcome.html':'welcome.html','/welcome.js':'welcome.js','/welcome.css':'welcome.css','/i18n.js':'i18n.js','/i18next.js':'i18next.js',...Object.fromEntries(Object.keys(languages).map(code=>['/lang-'+code+'.json','locales/'+code+'.json'])),'/':'index.html','/language.js':'language.js','/app.js':'app.js','/pictures.js':'pictures.js','/art.js':'art.js','/icons.js':'icons.js','/jar.js':'jar.js','/swipe.js':'swipe.js','/amount.js':'amount.js','/qr.js':'qr.js','/vipps-no.png':'images/vipps-no.png','/vipps-pay.png':'images/vipps-pay.png','/styles.css':'styles.css','/icon.svg':'images/icon.svg','/icon-192.png':'images/icon-192.png','/icon-512.png':'images/icon-512.png','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js'};
+  // Public files are read and compressed once, and again only when they change on disk.
+  const publicFiles=new Map();
+  async function publicFile(file){
+    const path=fileURLToPath(new URL('../frontend/'+file,import.meta.url)),{mtimeMs}=await stat(path),known=publicFiles.get(file);
+    if(known?.mtimeMs===mtimeMs)return known;
+    const contents=await readFile(path),packed=file.endsWith('.png')?null:await promisify(gzip)(contents);
+    const fresh={mtimeMs,contents,packed,tag:hash(contents)};publicFiles.set(file,fresh);return fresh;
+  }
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");res.setHeader('Cache-Control','no-store');
     try {
@@ -411,7 +427,11 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       }
       if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(staticFiles,url.pathname))fail('Not found.',404);
       const file=staticFiles[url.pathname],ext=file.split('.').at(-1),types={json:'application/json; charset=utf-8',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json'};
-      const contents=await readFile(fileURLToPath(new URL('../frontend/'+file,import.meta.url)));res.setHeader('Content-Type',types[ext]||'application/octet-stream');res.end(req.method==='HEAD'?undefined:contents);
+      const {contents,packed,tag:digest}=await publicFile(file),compress=packed&&/\bgzip\b/.test(req.headers['accept-encoding']||''),tag='"'+digest+(compress?'-gz':'')+'"';
+      res.setHeader('Content-Type',types[ext]||'application/octet-stream');res.setHeader('Cache-Control','no-cache');res.setHeader('ETag',tag);if(packed)res.setHeader('Vary','Accept-Encoding');
+      if((req.headers['if-none-match']||'').replace(/^W\//,'')===tag){res.statusCode=304;res.end();return;}
+      if(compress)res.setHeader('Content-Encoding','gzip');
+      res.end(req.method==='HEAD'?undefined:compress?packed:contents);
     } catch(e) { if(res.writableEnded)return;res.statusCode=e.status||500;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e.status?e.message:'Something went wrong. Try again.'}));if(!e.status)console.error('Request failed:',e.code||e.name); }
   });
   server.requestTimeout=20000;server.headersTimeout=10000;

@@ -680,3 +680,7 @@ html[lang=se] .settings-tabs button{font-size:.8rem;padding-inline:5px}
 .pay-person:has(#pay-inline:not([hidden])) .amount-copy button{padding:6px 9px;min-height:36px;font-size:.875rem}
 @media(max-width:360px){.pay-person{gap:6px}.pay-person .avatar.large{width:40px;height:40px;flex-basis:40px}.pay-amount,.pay-person strong{font-size:1.55rem}.pay-amount button{width:32px}.pay-amount input{max-width:calc(100% - 68px)}}
 @media (max-width: 350px) { .row > [data-action="away"] { max-width: 92px; white-space: normal; } }
+.kept-list { max-width: 560px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
+.kept-list .brand { margin-bottom: 24px; }
+.kept-list .section { margin: 16px 0; }
+.kept-list > button { width: 100%; }
