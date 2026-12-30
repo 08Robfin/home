@@ -388,6 +388,12 @@ function renderRules(){return heading(tr("House rules"),'',btn(tr("Add rule"),'a
 // The payment sheet only opens Vipps. Nothing is recorded until the payer taps “I’ve paid”.
 const oreOf=value=>{const m=/^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;};
 let vippsOpened=false;
+const amountToCopy=()=>$('.paid-button').dataset.amount.replace('.00','').replace('.',',');
+// Copies the amount first and opens Vipps after, because leaving the page can stop the copy. Vipps opens even if copying fails or hangs.
+async function openVipps(link){
+  try{await Promise.race([navigator.clipboard.writeText(amountToCopy()),new Promise(done=>setTimeout(done,500))]);}catch(e){console.warn('Copy failed',e);}
+  location.href=link.href;
+}
 function updatePay(){
   const input=$('dialog[open] .pay-amount input');if(!input)return;
   const total=Number(input.dataset.total),amount=oreOf(input.value),valid=amount>0&&amount<=total,paid=$('.paid-button');
@@ -801,8 +807,8 @@ document.addEventListener('click',async event=>{
       input.focus();input.select();return;
     }
     if(action==='finish-edit'){finishEdit();return;}
-    if(action==='copy-amount'){await navigator.clipboard.writeText($('.paid-button').dataset.amount.replace('.00','').replace('.',','));button.textContent=tr("Copied");return;}
-    if(action==='vipps'){if($('.paid-button').disabled){event.preventDefault();return;}vippsOpened=true;setTimeout(()=>{if(vippsOpened&&button.closest('dialog[open]')&&document.visibilityState==='visible'&&document.hasFocus())notify(tr("Vipps did not open. Open it yourself, then come back and tap “I’ve paid”."));},2500);return;}
+    if(action==='copy-amount'){await navigator.clipboard.writeText(amountToCopy());button.textContent=tr("Copied");return;}
+    if(action==='vipps'){if($('.paid-button').disabled){event.preventDefault();return;}vippsOpened=true;if(button.protocol==='https:'){event.preventDefault();await openVipps(button);}setTimeout(()=>{if(vippsOpened&&button.closest('dialog[open]')&&document.visibilityState==='visible'&&document.hasFocus())notify(tr("Vipps did not open. Open it yourself, then come back and tap “I’ve paid”."));},2500);return;}
     if(action==='pay-person'||action==='pay-due'){personSheet(record,action==='pay-due');return;}
     if(action==='pay-expense'){const e=data.expenses.find(e=>e.id===record);paySheet({uid:e.payer,amount:remaining(e,me.user.id,true),title:memberName(e.payer),call:'expense',id:record});return;}
     if(action==='paid'){updatePay();if(button.disabled)return;button.disabled=true;const amount=button.dataset.amount;await ({person:()=>api(path+'/pay',{user_id:record,amount,total:button.dataset.total,...button._scope}),expense:()=>api(`${path}/expenses/${record}/settle`,{amount,total:button.dataset.total}),due:()=>api(`${path}/dues/${record}/sent`,{})}[button.dataset.call])();closeModal();notify(tr("Marked as paid. Waiting for confirmation."));await reload();return;}
