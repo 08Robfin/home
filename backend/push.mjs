@@ -53,11 +53,11 @@ export async function deliverPushOne(db,{origin,fetchImpl=fetch}={}) {
     if(row.created<now()-23*3600000)throw Object.assign(new Error(),{expired:true});
     validateSubscription({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth}});
     const body=encryptPush(row,Buffer.from(row.payload));
-    const response=await fetchImpl(row.endpoint,{method:'POST',redirect:'error',headers:{Authorization:vapidAuthorization(row.endpoint,pushKeys(db),origin),'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:'3600',Urgency:'high',Topic:hash(row.event_key).slice(0,32)},body,signal:AbortSignal.timeout(10000)});
+    const response=await fetchImpl(row.endpoint,{method:'POST',redirect:'error',headers:{Authorization:vapidAuthorization(row.endpoint,pushKeys(db),origin),'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:'43200',Urgency:'high',Topic:hash(row.event_key).slice(0,32)},body,signal:AbortSignal.timeout(10000)});
     status=response.status;
     if(status===404||status===410){db.prepare('DELETE FROM push_subscriptions WHERE id=?').run(row.subscription_id);return true;}
     if(!response.ok)throw new Error();
-    db.prepare("UPDATE push_outbox SET status='sent',payload='',error=NULL WHERE id=?").run(row.id);
-  }catch(e){const retry=!e.expired&&(!status||status===429||status>=500)&&row.attempts<6;db.prepare('UPDATE push_outbox SET status=?,next_attempt=?,payload=?,error=? WHERE id=?').run(retry?'pending':'failed',now()+Math.min(3600000,30000*2**row.attempts),retry?row.payload:'',status?`Push HTTP ${status}`:'Push unavailable',row.id);}
+    db.prepare("UPDATE push_outbox SET status='sent',payload='',error=NULL WHERE id=? AND status='processing'").run(row.id);
+  }catch(e){const retry=!e.expired&&(!status||status===429||status>=500)&&row.attempts<6;db.prepare("UPDATE push_outbox SET status=?,next_attempt=?,payload=?,error=? WHERE id=? AND status='processing'").run(retry?'pending':'failed',now()+Math.min(3600000,2000*4**row.attempts),retry?row.payload:'',status?`Push HTTP ${status}`:'Push unavailable',row.id);}
   return true;
 }
