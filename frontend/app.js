@@ -536,7 +536,7 @@ function updatePay(){
   const total=Number(input.dataset.total),amount=oreOf(input.value),valid=amount>0&&amount<=total,paid=$('.paid-button');
   $('.pay-left').textContent=!amount?tr("Enter an amount with at most two decimals."):!valid?tr('pay.max',{amount:kr(total)}):amount<total?tr('pay.left',{amount:kr(total-amount)}):tr("This covers the selected expenses.");
   input.setAttribute('aria-invalid',String(!valid));paid.disabled=!valid;
-  const copy=$('[data-action=copy-amount]');copy.disabled=!valid;copy.textContent=tr("Copy");
+  $('.vipps-status').textContent='';
   const edit=$('.edit-payment');
   input.style.width=Math.min(11,Math.max(1,input.value.length||1)+.15)+'ch';
   edit.querySelector('strong').textContent=valid?kr(amount):tr("Edit amount");
@@ -549,7 +549,7 @@ function finishEdit(cancel=false){
   if(cancel)input.value=input.dataset.previous;
   updatePay();
   if(input.getAttribute('aria-invalid')==='true'){input.focus();return;}
-  $('#pay-inline').hidden=$('#payment-editor').hidden=$('.amount-copy').hidden=true;
+  $('#pay-inline').hidden=true;
   const button=$('.edit-payment');button.hidden=false;button.setAttribute('aria-expanded','false');button.focus();
 }
 document.addEventListener('keydown',e=>{
@@ -567,10 +567,10 @@ function paySheet({uid,amount,title,call,id}){
   const pen='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1z"/></svg>';
   modal(tr('pay.title',{name:title}),`<div class="pay-person">${avatar(uid,'large')}<div><p>${tr('pay.owe',{name:esc(title)})}</p>
     ${fixed?`<strong>${kr(amount)}</strong>`:`<button class="edit-payment" data-action="edit-payment" aria-expanded="false" aria-controls="pay-inline" aria-label="${tr('pay.edit',{amount:kr(amount)})}"><strong>${kr(amount)}</strong>${pen}</button>
-    <div id="pay-inline" class="pay-amount" hidden><input id="pay-value" aria-label="${tr("Amount to pay (NOK)")}" type="text" inputmode="decimal" autocomplete="off" value="${plain(amount).replace(/\.00$/,'').replace('.',',')}" data-total="${amount}" aria-describedby="pay-left"><b>kr</b><button type="button" data-action="finish-edit" aria-label="${tr("Done")}">${icon('check')}</button></div>`}</div><div class="amount-copy" ${fixed?'':'hidden'}>${copyAmount}</div></div>
+    <div id="pay-inline" class="pay-amount" hidden><input id="pay-value" aria-label="${tr("Amount to pay (NOK)")}" type="text" inputmode="decimal" autocomplete="off" value="${plain(amount).replace(/\.00$/,'').replace('.',',')}" data-total="${amount}" aria-describedby="pay-left"><b>kr</b><button type="button" data-action="finish-edit" aria-label="${tr("Done")}">${icon('check')}</button></div>`}</div>${fixed?'<div class="amount-copy">'+copyAmount+'</div>':''}</div>
     ${fixed?'':'<p class="fine muted pay-left" id="pay-left" role="status" hidden></p>'}
-    <div id="payment-editor" ${fixed?'':'hidden'}>${vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${tr('pay.number',{name:name(uid)})}</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn(tr("Copy"),'copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${tr('pay.missing',{name:name(uid)})}</p>`}
-    </div><a class="vipps" href="${vippsLink(vippsOf(uid))}" referrerpolicy="no-referrer" data-action="vipps"><img src="${lang==='en'?'/vipps-pay.png':'/vipps-no.png'}" width="300" height="46" alt="${tr("Pay with Vipps")}"></a><p class="fine vipps-status" role="status"></p>${vippsOf(uid)?`<div class="vipps-qr">${qrSvg(vippsLink(vippsOf(uid)),`${tr("Vipps QR code for")} `+name(uid))}<p class="fine muted">${tr("Scan with your phone. Check that the recipient is")} ${name(uid)} ${tr("and enter")} <b class="pay-now">${kr(amount)}</b> ${tr("in Vipps.")}</p></div>`:''}${btn(tr("I’ve paid"),'paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}" data-total="${plain(amount)}"`,'paid-button')}<p class="fine muted pay-note">${tr('pay.confirm',{name:name(uid)})}</p>${formError}`,'pay-sheet');if(!fixed){updatePay();}
+    ${fixed?(vippsOf(uid)?`<div class="vipps-number"><div><span class="meta">${tr('pay.number',{name:name(uid)})}</span><strong>${phoneNumber(vippsOf(uid))}</strong></div>${btn(tr("Copy"),'copy-vipps',`data-number="${vippsOf(uid)}"`,'small')}</div>`:`<p class="fine muted">${tr('pay.missing',{name:name(uid)})}</p>`):''}
+    <a class="vipps" href="${vippsLink(vippsOf(uid))}" referrerpolicy="no-referrer" data-action="vipps"><img src="${lang==='en'?'/vipps-pay.png':'/vipps-no.png'}" width="300" height="46" alt="${tr("Pay with Vipps")}"></a><p class="fine vipps-status" role="status"></p>${vippsOf(uid)?`<div class="vipps-qr">${qrSvg(vippsLink(vippsOf(uid)),`${tr("Vipps QR code for")} `+name(uid))}<p class="fine muted">${tr("Scan with your phone. Check that the recipient is")} ${name(uid)} ${tr("and enter")} <b class="pay-now">${kr(amount)}</b> ${tr("in Vipps.")}</p></div>`:''}${btn(tr("I’ve paid"),'paid',`data-call="${call}" data-id="${id}" data-amount="${plain(amount)}" data-total="${plain(amount)}"`,'paid-button')}<p class="fine muted pay-note">${tr('pay.confirm',{name:name(uid)})}</p>${formError}`,'pay-sheet');if(!fixed){updatePay();}
 }
 function pictureField(kind,item={},open=false){
   const selected=item.picture||'auto';
@@ -996,7 +996,7 @@ document.addEventListener('click',async event=>{
     if(action==='edit-payment'){
       const input=$('#pay-value');input.dataset.previous=input.value;
       button.hidden=true;button.setAttribute('aria-expanded','true');
-      $('#pay-inline').hidden=$('#payment-editor').hidden=$('.amount-copy').hidden=false;
+      $('#pay-inline').hidden=false;
       input.focus();input.select();return;
     }
     if(action==='finish-edit'){finishEdit();return;}
