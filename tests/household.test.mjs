@@ -403,3 +403,63 @@ test('a repeated request adds a shopping item or chore only once',async t=>{
   assert.deepEqual(await a('/h/h/chores',chore),await a('/h/h/chores',chore));
   assert.equal(db.prepare('SELECT count(*) AS n FROM chores').get().n,1);
 });
+test('undoing a completed chore removes the turn it created, but never someone else’s changes',async t=>{
+  const {db,a,b,c,pushes}=await setup(t),day=today();
+  const make=title=>a('/h/h/chores',{title,assignee:'a',due:day,repeat_days:'7',rotation:['a','b','c']}).then(x=>x.id);
+  const state=async()=>(await a('/h/h')).chores,before=async id=>JSON.stringify({...db.prepare('SELECT * FROM chores WHERE id=?').get(id)});
+  const id=await make('Floors'),original=await before(id);pushes();
+  await a(`/h/h/chores/${id}/complete`,{});assert.equal((await state()).length,2);assert.equal((await state()).find(x=>x.done).canUndo,true);
+  assert.equal((await b('/h/h')).chores.find(x=>x.done).canUndo,false);
+  await b(`/h/h/chores/${id}/undo`,{},403);
+  await a(`/h/h/chores/${id}/undo`,{});await a(`/h/h/chores/${id}/undo`,{}); // A double tap is harmless.
+  assert.equal(await before(id),original);assert.equal((await state()).length,1);
+  assert.deepEqual(db.prepare("SELECT status FROM push_outbox").all().map(x=>x.status),['failed']); // B is not told about a turn that is gone.
+  db.prepare('DELETE FROM push_outbox').run();
+  await a(`/h/h/chores/${id}/complete`,{});db.prepare("UPDATE push_outbox SET status='sent',payload=''").run();
+  await a(`/h/h/chores/${id}/undo`,{});
+  const told=db.prepare("SELECT payload FROM push_outbox WHERE status='pending'").all().map(x=>JSON.parse(x.payload).body);
+  assert.equal(told.length,1);assert.match(told[0],/reopened/);
+  // Once the next turn has been used or changed, the completion stands.
+  await a(`/h/h/chores/${id}/complete`,{});const next=(await state()).find(x=>!x.done);await b(`/h/h/chores/${next.id}/complete`,{});
+  await a(`/h/h/chores/${id}/undo`,{},409);assert.equal((await state()).find(x=>x.id===id).canUndo,false);
+  const other=await make('Bins');await a(`/h/h/chores/${other}/complete`,{});
+  await a(`/h/h/chores/${(await state()).find(x=>!x.done&&x.title==='Bins').id}/reassign`,{user_id:'c'});await a(`/h/h/chores/${other}/undo`,{},409);
+  const once=(await a('/h/h/chores',{title:'Lamp',assignee:'a',due:day,repeat_days:'0',rotation:[]})).id;
+  await a(`/h/h/chores/${once}/complete`,{});db.prepare('UPDATE chores SET completed_at=? WHERE id=?').run(now()-8*86400000,once);await a(`/h/h/chores/${once}/undo`,{},409);
+  await c('/x/h',undefined,404);
+});
+test('one transfer for several expenses is confirmed, rejected or withdrawn as a whole',async t=>{
+  const {db,a,b,c,pushes}=await setup(t),day=today();
+  const add=title=>a('/h/h/expenses',{title,amount:'100',payer:'a',kind:'purchase',method:'equal',participants:[{user_id:'a',value:'0'},{user_id:'b',value:'0'}],due:day});
+  await add('Sofa');await add('Food');
+  const sent=async()=>(await a('/h/h')).expenses.flatMap(e=>e.settlements).filter(s=>s.status==='sent');
+  const pay={user_id:'a',amount:'100',total:'100',requestId:'pay-after-lost-answer'};
+  await b('/h/h/pay',pay);await b('/h/h/pay',pay);
+  let rows=await sent();assert.equal(rows.length,2);assert.equal(new Set(rows.map(s=>s.batch)).size,1);
+  let path='/h/h/payments/'+rows[0].batch;pushes();
+  await a(path+'/withdraw',{total:'100'},403);await b(path+'/confirm',{total:'100'},403);await c(path+'/withdraw',{total:'100'},403);await a(path+'/confirm',{total:'50'},409);
+  await b(path+'/withdraw',{total:'100'});await b(path+'/withdraw',{total:'100'});await a(path+'/confirm',{total:'100'},409);
+  assert.deepEqual((await b('/h/h')).expenses.flatMap(e=>e.settlements).map(s=>s.status),['withdrawn','withdrawn']);
+  await b('/h/h/pay',{user_id:'a',amount:'100',total:'100'});rows=await sent();path='/h/h/payments/'+rows[0].batch;pushes();
+  await a(path+'/confirm',{total:'100'});await a(path+'/confirm',{total:'100'});await b(path+'/withdraw',{total:'100'},409);
+  const told=pushes();assert.deepEqual(told.map(p=>p.to),['b']); // One message, not one per expense.
+  assert.deepEqual((await a('/h/h')).expenses.flatMap(e=>e.settlements).filter(s=>s.status==='confirmed').map(s=>s.amount),[5000,5000]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM audit WHERE action='settlement.withdraw'").get().n,2);
+  // Repayments saved before batches existed stand on their own.
+  const id=(await add('Lamp')).id;db.prepare("INSERT INTO settlements VALUES('old',?,'b',5000,'sent',?,NULL)").run(id,now());
+  await a('/h/h/payments/old/reject',{total:'50'});assert.equal(db.prepare("SELECT status FROM settlements WHERE id='old'").get().status,'rejected');
+});
+test('recurring bills can be corrected without touching bills already added',async t=>{
+  const {db,a,b,c}=await setup(t),day=today(),people=['a','b'].map(user_id=>({user_id,value:'0'}));
+  await b('/h/h/expenses',{title:'Power',amount:'300',payer:'b',kind:'bill',method:'equal',participants:people,due:day,monthly:true,category:'Electricity'});
+  const bill=async()=>(await b('/h/h')).bills[0],previous=x=>({...x,shares:JSON.stringify(x.shares)});
+  const first=await bill();assert.equal(first.amount,30000);assert.equal(first.canEdit,true);assert.equal((await c('/h/h')).bills[0].canEdit,false);
+  const path=`/h/h/bills/${first.id}/edit`,change={title:'Power',amount:'450,50',payer:'b',method:'equal',participants:people,due:addDays(day,10),category:'Electricity',note:'',previous:previous(first),requestId:'edit-power-bill-1'};
+  await c(path,change,403);await b(path,{...change,due:day},400);
+  await b(path,change);await b(path,change);await a(path,{...change,requestId:undefined},409); // Someone else’s edit is not overwritten.
+  const saved=await bill();assert.equal(saved.amount,45050);assert.equal(saved.next_due,addDays(day,10));assert.equal(saved.shares.reduce((n,s)=>n+s.amount,0),45050);
+  assert.equal((await b('/h/h')).expenses[0].amount,30000);
+  db.prepare('UPDATE bills SET next_due=?').run(day.slice(0,8)+'01'<day?addDays(day,-1):addDays(day,-1));schedule(db,origin);
+  assert.deepEqual((await b('/h/h')).expenses.map(e=>e.amount).sort(),[30000,45050]);
+  await a('/h/h/bills/stop',{id:first.id});await b(path,{...change,requestId:undefined,previous:previous(await bill())},409);
+});

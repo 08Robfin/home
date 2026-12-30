@@ -248,7 +248,9 @@ dialog::backdrop { background: #10291c70; }
 .dialog-head button { flex: none; width: 44px; height: 44px; padding: 0; font-size: 1.5rem; border-radius: 50%; background: var(--bg); color: var(--muted); }
 .record-menu { display: grid; gap: 4px; }
 .record-menu button { width: 100%; text-align: left; background: transparent; border: 0; padding: 14px 12px; }
-.record-menu button + button { border-top: 1px solid var(--line); border-radius: 0; }
+.record-menu button.primary { margin-top: 12px; background: #315f49; text-align: center; }
+.record-menu button.primary + button { border-top: 0; text-align: center; }
+.record-menu button:not(.primary) + button { border-top: 1px solid var(--line); border-radius: 0; }
 .record-menu.separated { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 8px; }
 .appearance-label { color: var(--muted); font-size: .8125rem; margin: 24px 12px 10px; }
 .theme-picker, .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--bg); padding: 4px; border-radius: 12px; }

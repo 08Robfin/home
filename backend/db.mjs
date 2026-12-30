@@ -50,6 +50,10 @@ export function openDb(path = process.env.DATABASE_PATH || './data/home.sqlite')
     CREATE TABLE IF NOT EXISTS removed_chores(
       id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES households(id),
       snapshot TEXT NOT NULL,removed_by TEXT NOT NULL REFERENCES users(id),removed_at INTEGER NOT NULL);
+    -- Kept apart from chores and settlements so an older version can still use the same database.
+    CREATE TABLE IF NOT EXISTS chore_completions(chore_id TEXT PRIMARY KEY,household_id TEXT NOT NULL,next_id TEXT,next_row TEXT);
+    CREATE TABLE IF NOT EXISTS settlement_details(settlement_id TEXT PRIMARY KEY,batch TEXT NOT NULL,withdrawn INTEGER);
+    CREATE INDEX IF NOT EXISTS settlement_batch ON settlement_details(batch);
     CREATE INDEX IF NOT EXISTS fund_household ON funds(household_id);
     CREATE INDEX IF NOT EXISTS fund_entry_fund ON fund_entries(fund_id,date);
   `);

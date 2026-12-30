@@ -1,13 +1,13 @@
 import {message,word,translate,validLanguage,languages} from './messages.mjs';
 import {pictures} from '../frontend/pictures.js';
-import {once,cleanAudit,expensesFor,archive,ledger,pageOffset,shop,remember} from './views.mjs';
+import {once,cleanAudit,expensesFor,archive,ledger,pageOffset,shop,remember,undoable} from './views.mjs';
 import {cancelInvitation} from './domain.mjs';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { openDb, transaction } from './db.mjs';
 import {pushKeys,validateSubscription,queuePush} from './push.mjs';
-import {CATEGORIES,attention,cancelEvents,everyone,notify} from './notify.mjs';
+import {CATEGORIES,attention,cancelEvents,everyone,notify,withdrawEvent} from './notify.mjs';
 import {fundRoute,fundsFor,fundBlocksDeparture} from './funds.mjs';
 import {handOver,nextOccurrence,swapDebt,upcomingTurns} from './rotation.mjs';
 import { id,now,token,hash,fail,text,email,vippsNumber,date,money,allocate,passwordHash,passwordCheck,enqueue,issueToken,today,nextMonth } from './domain.mjs';
@@ -174,7 +174,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       const {expenses,more}=expensesFor(db,h,url.searchParams.has('compact'));
       const inviteHistory=m.role==='member'?[]:all(`SELECT email,CASE WHEN state='pending' THEN 'expired' ELSE state END AS state,expires
         FROM invite_status WHERE household_id=? AND (state<>'pending' OR expires<=?) ORDER BY expires DESC LIMIT 50`,h,now());
-      return {household:get('SELECT * FROM households WHERE id=?',h),role:m.role,members:all('SELECT u.id,u.name,u.email,u.vipps,m.role,a.until AS away_until,p.updated AS picture FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN pictures p ON p.user_id=u.id LEFT JOIN absences a ON a.household_id=m.household_id AND a.user_id=m.user_id AND a.until>=? WHERE m.household_id=? ORDER BY m.role,u.name',today(),h),chores:all('SELECT * FROM chores WHERE household_id=? ORDER BY done,due,created',h).map(c=>({...c,picture:images.get('chore:'+(c.parent_id||c.id)),canManage:m.role!=='member'||mine.has(c.parent_id||c.id),rotation:JSON.parse(c.rotation),upcoming:upcomingTurns(db,c)})),expenses,more,inviteHistory,recent:all('SELECT title,quantity FROM shopping_recent WHERE household_id=? ORDER BY updated DESC LIMIT 30',h),funds:fundsFor(db,h),rules:all('SELECT * FROM rules WHERE household_id=? ORDER BY position,created',h),shopping:all('SELECT * FROM shopping WHERE household_id=? ORDER BY checked,created',h),bills:all('SELECT id,title,next_due,active FROM bills WHERE household_id=? ORDER BY next_due',h),invitations:m.role==='member'?[]:all('SELECT hash AS id,email,expires FROM tokens WHERE household_id=? AND kind=\'invite\' AND expires>?',h,now()),audit:cleanAudit(all('SELECT a.*,u.name FROM audit a JOIN users u ON u.id=a.actor WHERE household_id=? ORDER BY a.id DESC LIMIT 100',h))};
+      return {household:get('SELECT * FROM households WHERE id=?',h),role:m.role,members:all('SELECT u.id,u.name,u.email,u.vipps,m.role,a.until AS away_until,p.updated AS picture FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN pictures p ON p.user_id=u.id LEFT JOIN absences a ON a.household_id=m.household_id AND a.user_id=m.user_id AND a.until>=? WHERE m.household_id=? ORDER BY m.role,u.name',today(),h),chores:all('SELECT * FROM chores WHERE household_id=? ORDER BY done,due,created',h).map(c=>({...c,picture:images.get('chore:'+(c.parent_id||c.id)),canManage:m.role!=='member'||mine.has(c.parent_id||c.id),canUndo:!!undoable(db,c,u.id),rotation:JSON.parse(c.rotation),upcoming:upcomingTurns(db,c)})),expenses,more,inviteHistory,recent:all('SELECT title,quantity FROM shopping_recent WHERE household_id=? ORDER BY updated DESC LIMIT 30',h),funds:fundsFor(db,h),rules:all('SELECT * FROM rules WHERE household_id=? ORDER BY position,created',h),shopping:all('SELECT * FROM shopping WHERE household_id=? ORDER BY checked,created',h),bills:all('SELECT * FROM bills WHERE household_id=? ORDER BY active DESC,next_due',h).map(b=>({...b,shares:JSON.parse(b.shares),picture:get("SELECT picture FROM item_pictures WHERE household_id=? AND kind='expense' AND series=?",h,b.id)?.picture,canEdit:!!b.active&&(b.created_by===u.id||m.role!=='member')})),invitations:m.role==='member'?[]:all('SELECT hash AS id,email,expires FROM tokens WHERE household_id=? AND kind=\'invite\' AND expires>?',h,now()),audit:cleanAudit(all('SELECT a.*,u.name FROM audit a JOIN users u ON u.id=a.actor WHERE household_id=? ORDER BY a.id DESC LIMIT 100',h))};
     }
     if(route==='export'&&method==='GET')return archive(db,h,url.searchParams);
     if(route==='history'&&method==='GET')return expensesFor(db,h,true,pageOffset(url.searchParams));
@@ -227,15 +227,31 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       }
       return {ok:true};
     });
-    const chore=route.match(/^chores\/([\w-]+)\/(complete|swap|accept|decline|cancel|reassign|stop|edit)$/);
+    const chore=route.match(/^chores\/([\w-]+)\/(complete|undo|swap|accept|decline|cancel|reassign|stop|edit)$/);
     if(chore&&method==='POST')return transaction(db,()=>{
-      const c=object('chores',h,chore[1]);if(c.done)fail('This chore is already completed.');const action=chore[2];
+      const c=object('chores',h,chore[1]),action=chore[2];
+      if(action==='undo'){
+        if(!c.done)return {ok:true}; // A repeated tap has nothing left to undo.
+        if(u.id!==c.completed_by)fail('Only the person who completed this chore can undo it.',403);
+        const made=undoable(db,c,u.id);if(!made)fail('This chore has changed and can no longer be undone.',409);
+        if(made.next_id){
+          const next=object('chores',h,made.next_id);
+          run('DELETE FROM chores WHERE id=? AND household_id=?',next.id,h);
+          if(withdrawEvent(db,'turn:'+next.id))tell(h,u,[next.assignee],'chores','undo:'+next.id,'chores','A chore was reopened.',message`${u.name} reopened ${c.title}. It is not your turn yet.`);
+        }
+        run('UPDATE chores SET done=0,completed_by=NULL,completed_at=NULL WHERE id=?',c.id);
+        run('DELETE FROM chore_completions WHERE chore_id=?',c.id);
+        audit(h,u.id,'chore.undo',c.id);return {ok:true};
+      }
+      if(c.done)fail('This chore is already completed.');
       if(action==='complete'){if(u.id!==c.assignee)fail('Only the person assigned to this chore can complete it.',403);run('UPDATE chores SET done=1,swap_to=NULL,completed_by=?,completed_at=? WHERE id=?',u.id,now(),c.id);
+        let made=null;
         if(c.repeat_days){
           const n=nextOccurrence(db,c,u.id),nid=id();
-          const made=run('INSERT OR IGNORE INTO chores(id,household_id,title,assignee,due,repeat_days,rotation,rotation_mode,turn,owed,parent_id,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',nid,h,c.title,n.assignee,n.due,c.repeat_days,JSON.stringify(n.rotation),c.rotation_mode,n.turn,JSON.stringify(n.owed),c.parent_id||c.id,now());
-          if(made.changes)tell(h,u,[n.assignee],'chores','turn:'+nid,'chores','It is your turn for a chore.',message`${c.title} is yours next, due ${n.due}.`);
-        }}
+          const added=run('INSERT OR IGNORE INTO chores(id,household_id,title,assignee,due,repeat_days,rotation,rotation_mode,turn,owed,parent_id,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',nid,h,c.title,n.assignee,n.due,c.repeat_days,JSON.stringify(n.rotation),c.rotation_mode,n.turn,JSON.stringify(n.owed),c.parent_id||c.id,now());
+          if(added.changes){made=get('SELECT * FROM chores WHERE id=?',nid);tell(h,u,[n.assignee],'chores','turn:'+nid,'chores','It is your turn for a chore.',message`${c.title} is yours next, due ${n.due}.`);}
+        }
+        run('INSERT OR REPLACE INTO chore_completions VALUES(?,?,?,?)',c.id,h,made?.id||null,made?JSON.stringify(made):null);}
       if(action==='swap'){
         if(u.id!==c.assignee)fail('Only the assignee can request a swap.',403);
         const target=member(h,body.user_id);
@@ -287,20 +303,43 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     if(expense){const e=object('expenses',h,expense[1]);
       if(expense[2]==='receipt'&&method==='GET') {const r=get('SELECT * FROM receipts WHERE expense_id=?',e.id);if(!r)fail('Receipt not found.',404);res.setHeader('Content-Type',r.mime);res.setHeader('Content-Disposition','inline');res.end(Buffer.from(r.data));return undefined;}
       if(expense[2]==='receipt'&&method==='POST'){if(e.created_by!==u.id&&m.role==='member')fail('Only the author or an administrator can attach a receipt.',403);if(!['image/png','image/jpeg','application/pdf'].includes(body.mime)||typeof body.data!=='string'||body.data.length>7000000)fail('Use a PNG, JPEG or PDF up to 5 MB.');const buffer=Buffer.from(body.data,'base64');const valid=body.mime==='application/pdf'?buffer.subarray(0,5).toString()==='%PDF-':body.mime==='image/png'?buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):buffer[0]===255&&buffer[1]===216&&buffer[2]===255;if(!valid||buffer.length>5*1024*1024)fail('Invalid receipt file.');run('INSERT INTO receipts VALUES(?,?,?) ON CONFLICT(expense_id) DO UPDATE SET mime=excluded.mime,data=excluded.data',e.id,body.mime,buffer);return {ok:true};}
-      if(expense[2]==='settle'&&method==='POST')return transaction(db,()=>{const current=object('expenses',h,e.id);const amount=money(body.amount);if(body.total!==undefined&&money(body.total)!==pendingBalance(current,u.id))fail('Your share has changed. Check the amount again.',409);if(amount>pendingBalance(current,u.id))fail('Amount exceeds your remaining unpaid share.');const sid=id();run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,amount,'sent',now());audit(h,u.id,'settlement.sent',sid);tell(h,u,[e.payer],'expenses','paid:'+sid,'payments','A repayment is waiting for confirmation.',message`${u.name} paid you ${nok(amount)} for ${e.title}. Confirm when it arrives.`);return {id:sid};});
+      if(expense[2]==='settle'&&method==='POST')return transaction(db,()=>once(db,h,u.id,route,body,()=>{const current=object('expenses',h,e.id);const amount=money(body.amount);if(body.total!==undefined&&money(body.total)!==pendingBalance(current,u.id))fail('Your share has changed. Check the amount again.',409);if(amount>pendingBalance(current,u.id))fail('Amount exceeds your remaining unpaid share.');const sid=id();run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,amount,'sent',now());audit(h,u.id,'settlement.sent',sid);tell(h,u,[e.payer],'expenses','paid:'+sid,'payments','A repayment is waiting for confirmation.',message`${u.name} paid you ${nok(amount)} for ${e.title}. Confirm when it arrives.`);return {id:sid};}));
       if(expense[2]==='void'&&method==='POST')return transaction(db,()=>{if(e.created_by!==u.id&&m.role==='member')fail('Only the author or an administrator can void expenses.',403);if(get('SELECT 1 FROM settlements WHERE expense_id=? AND status IN (\'sent\',\'confirmed\')',e.id))fail('An expense with sent or confirmed repayments cannot be voided.');run('UPDATE expenses SET voided=1 WHERE id=?',e.id);audit(h,u.id,'expense.voided',e.id);tell(h,u,[e.payer,...all('SELECT user_id FROM shares WHERE expense_id=?',e.id).map(s=>s.user_id)],'expenses','voided:'+e.id,'payments','A shared expense was voided.',message`${u.name} voided ${e.title}.`);return {ok:true};});
     }
+    // One transfer may cover several expenses. It is confirmed, rejected or withdrawn as a whole.
+    const payment=route.match(/^payments\/([\w-]+)\/(confirm|reject|withdraw)$/);
+    if(payment&&method==='POST')return transaction(db,()=>{
+      const [,batch,action]=payment;
+      const rows=all(`SELECT s.*,e.payer AS recipient,e.title,d.withdrawn FROM settlements s JOIN expenses e ON e.id=s.expense_id LEFT JOIN settlement_details d ON d.settlement_id=s.id
+        WHERE e.household_id=? AND COALESCE(d.batch,s.id)=? ORDER BY e.due,s.created,s.id`,h,batch);
+      if(!rows.length)fail('Repayment not found.',404);
+      const {payer,recipient}=rows[0];
+      if(action==='withdraw'?payer!==u.id:recipient!==u.id)fail(action==='withdraw'?'Only the payer can withdraw a repayment.':'Only the recipient can confirm or reject a repayment.',403);
+      const result=r=>r.withdrawn?'withdraw':{confirmed:'confirm',rejected:'reject'}[r.status],open=rows.filter(r=>r.status==='sent');
+      if(!open.length){if(rows.every(r=>result(r)===action))return {ok:true};fail('This repayment has already been processed.',409);} // The same tap twice is one decision.
+      const total=open.reduce((n,r)=>n+r.amount,0);
+      if(money(body.total)!==total)fail('This repayment has changed. Check it again.',409);
+      for(const s of open){
+        run('UPDATE settlements SET status=?,confirmed=? WHERE id=?',action==='confirm'?'confirmed':'rejected',now(),s.id);
+        if(action==='withdraw')run('INSERT INTO settlement_details VALUES(?,?,1) ON CONFLICT(settlement_id) DO UPDATE SET withdrawn=1',s.id,batch);
+        audit(h,u.id,'settlement.'+action,s.id);
+      }
+      if(action==='withdraw'){if(withdrawEvent(db,'paid:'+batch))tell(h,u,[recipient],'expenses','withdrawn:'+batch,'payments','A repayment was withdrawn.',message`${u.name} withdrew a repayment of ${nok(total)}.`);}
+      else if(open.length===1)tell(h,u,[payer],'expenses',action+':'+batch,'payments',action==='confirm'?'Your repayment was confirmed.':'A repayment was not received.',action==='confirm'?message`${u.name} confirmed ${nok(total)} for ${open[0].title}.`:message`${u.name} has not received ${nok(total)} for ${open[0].title}.`);
+      else tell(h,u,[payer],'expenses',action+':'+batch,'payments',action==='confirm'?'Your repayment was confirmed.':'A repayment was not received.',action==='confirm'?message`${u.name} confirmed your repayment of ${nok(total)}.`:message`${u.name} has not received your repayment of ${nok(total)}.`);
+      return {ok:true};
+    });
     const settlement=route.match(/^settlements\/([\w-]+)\/(confirm|reject)$/);
     if(settlement&&method==='POST')return transaction(db,()=>{const s=get('SELECT s.* FROM settlements s JOIN expenses e ON e.id=s.expense_id WHERE s.id=? AND e.household_id=?',settlement[1],h);if(!s)fail('Repayment not found.',404);const e=object('expenses',h,s.expense_id);if(e.payer!==u.id)fail('Only the recipient can confirm or reject a repayment.',403);if(s.status!=='sent')fail('This repayment has already been processed.');run('UPDATE settlements SET status=?,confirmed=? WHERE id=?',settlement[2]==='confirm'?'confirmed':'rejected',now(),s.id);audit(h,u.id,'settlement.'+settlement[2],s.id);tell(h,u,[s.payer],'expenses',settlement[2]+':'+s.id,'payments',settlement[2]==='confirm'?'Your repayment was confirmed.':'A repayment was not received.',settlement[2]==='confirm'?message`${u.name} confirmed ${nok(s.amount)} for ${e.title}.`:message`${u.name} has not received ${nok(s.amount)} for ${e.title}.`);return {ok:true};});
-    if(route==='pay'&&method==='POST')return transaction(db,()=>{
+    if(route==='pay'&&method==='POST')return transaction(db,()=>once(db,h,u.id,route,body,()=>{
       // Pays all or part of what is owed to one person, oldest due first; the total must still match what was shown.
       const target=member(h,body.user_id),amount=money(body.amount),total=body.total===undefined?amount:money(body.total),open=all('SELECT * FROM expenses WHERE household_id=? AND payer=? AND voided=0 ORDER BY due,created,id',h,target).map(e=>({e,left:pendingBalance(e,u.id)})).filter(x=>x.left>0&&(!body.dueOnly||x.e.due<=today()));
       if(body.items&&JSON.stringify(open.map(x=>x.e.id+':'+x.left).sort())!==JSON.stringify(body.items))fail('These expenses have changed. Check the list again.',409);
       if(open.reduce((n,x)=>n+x.left,0)!==total)fail('The amount has changed. Close this and check the new total.',409);
       if(amount>total)fail('Amount exceeds what you owe.');
-      const first=id();let rest=amount;open.forEach(({e,left},i)=>{const part=Math.min(left,rest);if(!part)return;rest-=part;const sid=i?id():first;run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,part,'sent',now());audit(h,u.id,'settlement.sent',sid);});
+      const first=id();let rest=amount;open.forEach(({e,left},i)=>{const part=Math.min(left,rest);if(!part)return;rest-=part;const sid=i?id():first;run('INSERT INTO settlements VALUES(?,?,?,?,?,?,NULL)',sid,e.id,u.id,part,'sent',now());run('INSERT INTO settlement_details VALUES(?,?,NULL)',sid,first);audit(h,u.id,'settlement.sent',sid);});
       tell(h,u,[target],'expenses','paid:'+first,'payments','A repayment is waiting for confirmation.',message`${u.name} paid you ${nok(amount)}. Confirm when it arrives.`);return {ok:true};
-    });
+    }));
     if(/^(funds|dues)(\/|$)/.test(route)&&method==='POST'){const result=transaction(db,()=>once(db,h,u.id,route,body,()=>fundRoute(db,{h,u,route,body,member:uid=>member(h,uid),audit:(action,record)=>audit(h,u.id,action,record)})));if(result)return result;}
     if(route==='away'&&method==='POST')return transaction(db,()=>{
       const target=member(h,body.user_id||u.id);if(target!==u.id)membership(h,u,true);
@@ -324,6 +363,25 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       audit(h,u.id,'rule.'+action,r.id);return {ok:true};
     });
     if(route==='bills/stop'&&method==='POST') {membership(h,u,true);object('bills',h,body.id);run('UPDATE bills SET active=0 WHERE id=?',body.id);audit(h,u.id,'bill.stopped',body.id);return {ok:true};}
+    const billEdit=route.match(/^bills\/([\w-]+)\/edit$/);
+    if(billEdit&&method==='POST')return transaction(db,()=>once(db,h,u.id,route,body,()=>{
+      // Only future occurrences change. Bills already in the ledger keep their amounts.
+      const b=object('bills',h,billEdit[1]);
+      if(b.created_by!==u.id&&m.role==='member')fail('Only the creator or an administrator can do this.',403);
+      if(!b.active)fail('This bill has been stopped.',409);
+      const seen=body.previous||{};
+      if(['title','category','amount','payer','shares','method','note','next_due'].some(k=>seen[k]!==b[k]))fail('This bill changed. Open it again.',409);
+      const amount=money(body.amount),payer=member(h,body.payer),title=text(body.title,160),category=text(body.category||'Other',50),note=typeof body.note==='string'?body.note.trim():'';
+      if(note.length>2000)fail('Notes may contain at most 2000 characters.');
+      const due=date(body.due);if(due!==b.next_due&&due<=today())fail('Choose a future date.');
+      const shares=allocate(amount,body.participants,body.method);shares.forEach(s=>member(h,s.user_id));
+      run('UPDATE bills SET title=?,category=?,amount=?,payer=?,shares=?,method=?,note=?,next_due=?,anchor_day=? WHERE id=?',title,category,amount,payer,JSON.stringify(shares),body.method,note,due,due===b.next_due?b.anchor_day:Number(due.slice(8)),b.id);
+      if(body.picture!==undefined)savePicture(h,'expense',b.id,body.picture);
+      audit(h,u.id,'bill.edited',b.id);
+      const before=Object.fromEntries(JSON.parse(b.shares).map(s=>[s.user_id,s.amount])),changed=due!==b.next_due||payer!==b.payer;
+      for(const s of shares)if(changed||before[s.user_id]!==s.amount)tell(h,u,[s.user_id],'expenses','bill:'+b.id+':'+now(),'payments','A recurring bill was changed.',message`${u.name} changed ${title}. Your share is ${nok(s.amount)} from ${due}.`);
+      return {ok:true};
+    }));
     if(route==='shopping'&&method==='POST')return transaction(db,()=>once(db,h,u.id,route,body,()=>{const sid=id();run('INSERT INTO shopping VALUES(?,?,?,?,0,?,?)',sid,h,text(body.title,160),body.quantity?text(body.quantity,40):'',u.id,now());remember(db,h,body.title.trim(),body.quantity?.trim()||'');audit(h,u.id,'shopping.added',sid);const bucket=Math.floor(now()/600000);tell(h,u,everyone(db,h),'shopping','list:'+h+':'+u.id+':'+bucket,'shopping','Something was added to the shopping list.',message`${u.name} is adding to the shopping list: ${body.title.trim()}`);return {id:sid};}));
     if(/^shopping\/[\w-]+$/.test(route)&&['POST','DELETE'].includes(method))return transaction(db,()=>{
       const result=shop(db,h,u,route,body,method);

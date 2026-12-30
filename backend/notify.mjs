@@ -25,6 +25,13 @@ export function notify(db,{household,actor=null,to,category,key,page,generic,det
 }
 export const everyone=(db,h)=>db.prepare('SELECT user_id FROM members WHERE household_id=?').all(h).map(m=>m.user_id);
 
+// Drops a queued event. Returns true when someone may already have received it.
+export function withdrawEvent(db,key) {
+  const prefix='event:'+key+':',match='substr(event_key,1,length(?))=?';
+  const seen=!!db.prepare(`SELECT 1 FROM push_outbox WHERE ${match} AND status IN ('sent','processing')`).get(prefix,prefix);
+  db.prepare(`UPDATE push_outbox SET status='failed',payload='',error='Event withdrawn' WHERE ${match} AND status IN ('pending','processing')`).run(prefix,prefix);
+  return seen;
+}
 // Call within the preference or membership transaction. In-flight requests
 // cannot be recalled, but their replies must not requeue a cancelled event.
 export function cancelEvents(db,uid,{household,category}={}) {

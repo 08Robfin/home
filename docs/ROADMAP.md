@@ -18,6 +18,7 @@
 - [x] Four interface languages.
 - [x] Configurable email and Web Push reminders with separate schedules.
 - [x] Queued check-offs, preserved drafts, warnings before discarding a form and readable connection errors.
+- [x] Undo a completed chore, withdraw or confirm a whole repayment at once, editable recurring bills, two-week default due date, and Back closes dialogs.
 
 ## Next
 - [ ] Undo completed chores and withdraw a payment marked as sent.

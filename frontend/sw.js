@@ -1,4 +1,4 @@
-const CACHE='home-shell-v28';
+const CACHE='home-shell-v29';
 const SHELL=['/','/styles.css','/app.js','/entry.js','/language.js','/i18n.js','/i18next.js','/lang-nb.json','/lang-nn.json','/lang-en.json','/lang-se.json','/pictures.js','/art.js','/icons.js','/jar.js','/swipe.js','/amount.js','/qr.js','/vipps-pay.png','/vipps-no.png','/icon.svg','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

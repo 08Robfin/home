@@ -25,10 +25,19 @@ export function expensesFor(db,h,compact,offset=0){
   const active=compact&&offset===0?rows('AND '+open+order):[];
   const past=rows((compact?'AND NOT ('+open+')':'')+order+(compact?' LIMIT 31 OFFSET '+offset:''));
   const more=compact&&past.length>30;
-  const shares=db.prepare('SELECT * FROM shares WHERE expense_id=?'),payments=db.prepare('SELECT * FROM settlements WHERE expense_id=? ORDER BY created'),receipt=db.prepare('SELECT 1 FROM receipts WHERE expense_id=?');
+  const shares=db.prepare('SELECT * FROM shares WHERE expense_id=?'),payments=db.prepare(`SELECT s.id,s.expense_id,s.payer,s.amount,CASE WHEN d.withdrawn IS NULL THEN s.status ELSE 'withdrawn' END AS status,s.created,s.confirmed,COALESCE(d.batch,s.id) AS batch
+    FROM settlements s LEFT JOIN settlement_details d ON d.settlement_id=s.id WHERE s.expense_id=? ORDER BY s.created`),receipt=db.prepare('SELECT 1 FROM receipts WHERE expense_id=?');
   const pics=db.prepare("SELECT picture FROM item_pictures WHERE household_id=? AND kind='expense' AND series=?");
   const expenses=active.concat(more?past.slice(0,30):past).map(e=>({...e,shares:shares.all(e.id),settlements:payments.all(e.id),receipt:!!receipt.get(e.id),picture:pics.get(h,e.template_id||e.id)?.picture}));
   return {expenses,more:more?offset+30:null};
+}
+// A completion can be undone for a week, as long as nobody has touched the turn it created.
+export function undoable(db,chore,uid){
+  if(!chore.done||chore.completed_by!==uid||!(chore.completed_at>now()-7*86400000))return null;
+  const made=db.prepare('SELECT * FROM chore_completions WHERE chore_id=?').get(chore.id);
+  if(!made)return null;
+  if(made.next_id&&JSON.stringify(db.prepare('SELECT * FROM chores WHERE id=?').get(made.next_id))!==made.next_row)return null;
+  return made;
 }
 export function archive(db,h,params){
   const from=date(params.get('from')||'2000-01-01'),to=date(params.get('to')||'2100-12-31');

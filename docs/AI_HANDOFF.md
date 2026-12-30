@@ -121,3 +121,12 @@ Tests cover independent lead/time settings, migration and repeated startup, old-
 - Every way of dismissing a dialog goes through `leaveDialog()`, which warns before discarding changes. Use `closeModal()` only after a confirmed save or an explicit choice.
 - `request()` and `readJson()` turn network and server failures into readable text. A change without an answer is described as not confirmed, never as saved or as certainly lost.
 - `frontend/amount.js` reads amounts for both the browser and the server. Ambiguous input such as `1.234` is refused.
+
+## 2026-12-30: undo, repayments, bills and Back
+
+- Completing a chore stores the turn it created in `chore_completions`. The person who completed it can undo for seven days, unless that next turn has been changed or used.
+- One transfer covering several expenses shares a `batch` in `settlement_details`. `/payments/:batch/confirm|reject|withdraw` handles it as a whole and checks the total the person saw. `/settlements/:id/…` remains for clients that are still open on the old version.
+- A withdrawn repayment is stored as `rejected` plus `withdrawn=1`, and is sent to the app as `withdrawn`. Older versions therefore read the same database correctly.
+- Both tables are separate on purpose: older code inserts into `settlements` by position, so adding columns there would break a rollback.
+- `/bills/:id/edit` changes future occurrences only and refuses to overwrite an edit made by someone else.
+- An open dialog has its own browser history entry. Go through `modal()`, `closeModal()` and `linkPage()` so the phone's Back button keeps closing dialogs without changing page.

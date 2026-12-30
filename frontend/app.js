@@ -9,6 +9,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const kr=n=>new Intl.NumberFormat(locale,{style:'currency',currency:'NOK',minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}).format(n/100);
 const plain=n=>(n/100).toFixed(2);
 const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo'}).format(new Date());
+const inDays=n=>new Date(Date.parse(day())+n*86400000).toISOString().slice(0,10);
 const fmt=d=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'short'}).format(new Date(d+'T12:00:00Z'));
 const dateLabel=d=>`${d<day()?`${tr("Overdue")} · `:d===day()?`${tr("Today")} · `:''}${fmt(d)}`;
 // Norwegian short months already end in a full stop.
@@ -119,7 +120,27 @@ function openTarget(params){const p=params.get('open'),h=params.get('h');if(h)ho
 const pageHash=p=>'#'+p;
 function linkedPage(){const p=location.hash.slice(1)||'home';return Object.hasOwn(PAGES,p)?p:null;}
 // The installed app keeps no back history: swiping from the screen edge already changes page there.
-function linkPage(replace=installed()){if(location.hash!==pageHash(page))history[replace?'replaceState':'pushState'](null,'',location.pathname+pageHash(page));}
+function linkPage(replace=installed()){
+  if(returning||location.hash===pageHash(page))return; // While leaving a dialog's entry, the page is linked once that is done.
+  if(history.state?.sheet){leaveSheetEntry();return;}
+  history[replace?'replaceState':'pushState'](null,'',location.pathname+pageHash(page));
+}
+// An open dialog has its own history entry, so the phone's Back button closes the dialog instead of changing page.
+let returning=false;
+if(history.state?.sheet)history.replaceState(null,'');
+function addSheetEntry(){if(!returning&&!history.state?.sheet)history.pushState({sheet:true},'');}
+function leaveSheetEntry(){if(!returning&&history.state?.sheet){returning=true;history.back();}}
+window.addEventListener('popstate',()=>{
+  const dialog=$('#dialog');
+  if(returning){
+    returning=false;
+    if(!me)history.replaceState(null,'','#'+authMode);else linkPage();
+    if(dialog.open)addSheetEntry();
+    return;
+  }
+  if(history.state?.sheet){if(!dialog.open)leaveSheetEntry();return;} // Forward has nothing to reopen.
+  if(dialog.open){leaveDialog();if(dialog.open)addSheetEntry();}
+});
 page=fragment.has('open')?openTarget(fragment):linkedPage()||'home';
 const authRoute=['login','forgot','register','resend'].includes(location.hash.slice(1));
 if(authRoute)authMode=location.hash.slice(1);
@@ -195,7 +216,7 @@ function invitationCards(){
   return (me.invitations||[]).map(i=>`<section class="section"><h2>${tr("Household invitation")}</h2><p class="invite-name">${esc(i.name)}</p>${btn(tr("Join household"),'accept-invite',`data-invitation="${esc(i.id)}"`,'primary')}</section>`).join('');
 }
 function heading(title,subtitle='',button=''){return `<header class="page-head"><div><h1>${esc(title)}</h1>${subtitle?`<p class="muted">${esc(subtitle)}</p>`:''}</div>${button}</header>`;}
-function modal(title,content,kind=''){const d=$('#dialog');d.style.removeProperty('--drag');d.className=kind;d.innerHTML=`<div class="dialog-head"><h2 id="dialog-title" tabindex="-1" autofocus>${esc(title)}</h2><button type="button" class="quiet" data-action="close" aria-label="${tr("Close dialog")}">${icon('close')}</button></div>${content}`;if(!d.open){behind=matchMedia('(hover: none)').matches?{page,top:scrollY}:null;d.showModal();}d.scrollTop=0;d.scrollLeft=0;if(matchMedia('(pointer: fine)').matches)setTimeout(()=>$('input:not([type=checkbox]):not([type=hidden]),select,button[type=submit]',d)?.focus(),30);}
+function modal(title,content,kind=''){const d=$('#dialog');d.style.removeProperty('--drag');d.className=kind;d.innerHTML=`<div class="dialog-head"><h2 id="dialog-title" tabindex="-1" autofocus>${esc(title)}</h2><button type="button" class="quiet" data-action="close" aria-label="${tr("Close dialog")}">${icon('close')}</button></div>${content}`;if(!d.open){behind=matchMedia('(hover: none)').matches?{page,top:scrollY}:null;d.showModal();addSheetEntry();}d.scrollTop=0;d.scrollLeft=0;if(matchMedia('(pointer: fine)').matches)setTimeout(()=>$('input:not([type=checkbox]):not([type=hidden]),select,button[type=submit]',d)?.focus(),30);}
 // Safari moves the page behind a sheet to make room for the keyboard and leaves it there. Put it back once the keyboard is gone.
 // Safari ignores a scroll to exactly where the page was, so land on the pixel next to it.
 let behind=null;
@@ -205,6 +226,7 @@ function restoreBehind(){
   if(from===page&&Math.abs(scrollY-top)>2)window.scrollTo({top:top>1?top-1:top+1,behavior:'instant'});
 }
 $('#dialog').addEventListener('close',restoreBehind);
+$('#dialog').addEventListener('close',()=>{if(!$('#dialog').open)leaveSheetEntry();});
 window.visualViewport?.addEventListener('resize',restoreBehind);
 document.addEventListener('touchstart',()=>{if(!$('#dialog').open)behind=null;},{passive:true});
 function closeModal(){const d=$('#dialog');if(d.open)d.close();}
@@ -318,7 +340,7 @@ function choreRow(c){
   const later=c.upcoming||[],turns=later.length?`<div class="turns"><span class="turns-label">${tr("Next")} · ${later[0].user_id===me.user.id?tr("You"):name(later[0].user_id)} · ${fmt(later[0].due)}</span></div>`:!c.done&&c.repeat_days&&c.rotation_mode==='fair'&&c.rotation.length>1?`<div class="turns"><span class="turns-label">${tr("Next: whoever has done least")}</span></div>`:'';
   const ask=canComplete&&data.members.length>1?btn(c.swap_to?tr("Request sent"):tr("Swap or ask for help"),c.swap_to?'chore-menu':'swap',`data-id="${c.id}"`,'ask-swap'):'';
   const swap=!c.done&&c.swap_to?`<span class="swap-note">${c.swap_to===me.user.id?tr("Awaiting your reply"):tr('swap.pending',{name:name(c.swap_to)})}</span>`:'';
-  return `<div class="row chore-row ${c.done?'done':''}">${canComplete?`<button class="complete-button" type="button" data-action="complete" data-id="${c.id}" aria-label="${tr("Complete")} ${esc(c.title)}">${icon('check')}</button>`:c.done?`<span class="complete-mark is-done" aria-hidden="true">${icon('check')}</span>`:avatar(who)}${graphic(c.picture||matchArt(c.title)||'chores')}<div class="row-main"><div class="row-title">${esc(c.title)}</div><div class="meta row-meta"><span>${canComplete?tr("You"):name(who)}</span><span class="${!c.done?dateClass(c.due):''}">${c.due===day()?tr("Today"):c.done?fmt(c.due):dateLabel(c.due)}</span>${swap}</div>${turns}${ask}</div>${!c.done||c.canManage?`<button class="icon-button row-more" type="button" data-action="chore-menu" data-id="${c.id}" aria-label="${tr("Actions for")} ${esc(c.title)}">${icon('more')}</button>`:''}</div>`;
+  return `<div class="row chore-row ${c.done?'done':''}">${canComplete?`<button class="complete-button" type="button" data-action="complete" data-id="${c.id}" aria-label="${tr("Complete")} ${esc(c.title)}">${icon('check')}</button>`:c.done?`<span class="complete-mark is-done" aria-hidden="true">${icon('check')}</span>`:avatar(who)}${graphic(c.picture||matchArt(c.title)||'chores')}<div class="row-main"><div class="row-title">${esc(c.title)}</div><div class="meta row-meta"><span>${canComplete?tr("You"):name(who)}</span><span class="${!c.done?dateClass(c.due):''}">${c.due===day()?tr("Today"):c.done?fmt(c.due):dateLabel(c.due)}</span>${swap}</div>${turns}${ask}</div>${!c.done||c.canManage||c.canUndo?`<button class="icon-button row-more" type="button" data-action="chore-menu" data-id="${c.id}" aria-label="${tr("Actions for")} ${esc(c.title)}">${icon('more')}</button>`:''}</div>`;
 }
 function remaining(e,uid,pending=false){if(e.voided||e.payer===uid)return 0;const share=e.shares.find(s=>s.user_id===uid)?.amount||0;return share-e.settlements.filter(s=>s.payer===uid&&(s.status==='confirmed'||pending&&s.status==='sent')).reduce((a,s)=>a+s.amount,0);}
 function totals(){let owe=0,owed=0;for(const e of data.expenses){if(e.voided)continue;if(e.payer===me.user.id)owed+=e.shares.reduce((n,s)=>n+remaining(e,s.user_id),0);else owe+=remaining(e,me.user.id,true);}for(const {d} of openDues())if(d.user_id===me.user.id&&d.status==="due")owe+=d.amount;return {owe,owed};}
@@ -332,17 +354,33 @@ function toPay(){
     ...openDues().filter(({d})=>d.user_id===me.user.id&&d.status==='due').map(({f,d})=>({due:d.due,html:payRow('due-menu',d.id,`<span class="item-symbol">${graphic('coins')}</span>`,f.name,`${tr("Contribution")} · `+dateLabel(d.due),d.amount,d.due)}))].sort((a,b)=>a.due.localeCompare(b.due)).map(x=>x.html);
 }
 const payRow=(action,record,symbol,title,context,amount,due='')=>`<button type="button" class="payment-row" data-action="${action}" data-id="${record}">${symbol}<span class="row-main"><span class="row-title">${esc(title)}</span><span class="meta ${due&&due<day()?'overdue':''}">${esc(context)}</span></span><strong class="money">${kr(amount)}</strong><span class="chevron">${icon('next')}</span></button>`;
+// Repayments awaiting an answer. One transfer that covers several expenses is one entry.
+function sentPayments(){
+  const batches=new Map();
+  for(const e of data.expenses)if(!e.voided)for(const s of e.settlements)if(s.status==='sent'){
+    const p=batches.get(s.batch)||{id:s.batch,payer:s.payer,recipient:e.payer,amount:0,items:[]};
+    p.amount+=s.amount;p.items.push({title:e.title,amount:s.amount});batches.set(s.batch,p);
+  }
+  return [...batches.values()];
+}
+const coveredBy=p=>p.items.length===1?p.items[0].title:tr('expenses.count',{count:p.items.length});
+function reviewPayment(id){
+  const p=sentPayments().find(p=>p.id===id);if(!p){notify(tr("This repayment has already been processed."));reload({quiet:true});return;}
+  const own=p.payer===me.user.id,attrs=`data-id="${p.id}" data-total="${plain(p.amount)}"`;
+  const list=p.items.length>1?p.items.map(i=>`<div class="row"><div class="row-main">${esc(i.title)}</div><strong>${kr(i.amount)}</strong></div>`).join(''):`<p class="muted">${esc(p.items[0].title)}</p>`;
+  modal(own?tr("Awaiting confirmation"):tr("Confirm repayment"),(own?`<p>${tr("You marked")} ${kr(p.amount)} ${tr("as paid.")} ${name(p.recipient)} ${tr("has not confirmed it yet.")}</p>`:`<p>${name(p.payer)} · <strong>${kr(p.amount)}</strong></p>`)+list+`<div class="record-menu">${own?btn(tr("I haven’t paid after all"),'withdraw',attrs):btn(tr("Confirm receipt"),'confirm',attrs,'primary')+btn(tr("Reject repayment"),'reject',attrs,'danger')}</div>${formError}`);
+}
 function waitingSection(){
-  const rows=data.expenses.flatMap(e=>e.settlements.filter(t=>t.payer===me.user.id&&t.status==='sent').map(t=>[memberName(e.payer),e.title,t.amount]));
-  for(const {f,d} of openDues())if(d.status==='sent'&&d.user_id===me.user.id)rows.push([memberName(f.holder),f.name,d.amount]);
-  return rows.length?`<section class="section"><div class="section-head"><h2>${tr("Awaiting confirmation")}</h2></div>${rows.map(([who,what,n])=>`<div class="row"><div class="row-main"><strong>${esc(who)}</strong><div class="meta">${esc(what)} · ${tr("Marked as sent")}</div></div><strong>${kr(n)}</strong></div>`).join('')}</section>`:'';
+  const rows=[...sentPayments().filter(p=>p.payer===me.user.id).map(p=>payRow('review-repayment',p.id,avatar(p.recipient),memberName(p.recipient),coveredBy(p)+` · ${tr("Marked as sent")}`,p.amount)),
+    ...openDues().filter(({d})=>d.status==='sent'&&d.user_id===me.user.id).map(({f,d})=>payRow('due-menu',d.id,avatar(f.holder),memberName(f.holder),f.name+` · ${tr("Marked as sent")}`,d.amount))];
+  return rows.length?`<section class="section"><div class="section-head"><h2>${tr("Awaiting confirmation")}</h2></div>${rows.join('')}</section>`:'';
 }
 function toPaySection(){
   const rows=toPay(),mine=data.expenses.filter(e=>!e.voided).flatMap(e=>e.settlements).filter(s=>s.payer===me.user.id),settled=mine.some(s=>s.status==='confirmed')&&!mine.some(s=>s.status==='sent')&&!openDues().some(({d})=>d.user_id===me.user.id);
   if(!rows.length&&(waitingSection()||confirmSection()))return '';
   return `<section class="section"><div class="section-head"><h2>${tr("To pay")}</h2></div>${rows.join('')||(settled?empty(tr("Everything is settled."),'settled'):empty(tr("Nothing to pay.")))}</section>`;}
 function confirmSection(){
-  const rows=[...data.expenses.flatMap(e=>e.payer===me.user.id&&!e.voided?e.settlements.filter(s=>s.status==='sent').map(s=>payRow('review-repayment',s.id,avatar(s.payer),memberName(s.payer),e.title,s.amount)):[]),
+  const rows=[...sentPayments().filter(p=>p.recipient===me.user.id).map(p=>payRow('review-repayment',p.id,avatar(p.payer),memberName(p.payer),coveredBy(p),p.amount)),
     ...openDues().filter(({f,d})=>f.holder===me.user.id&&d.status==='sent').map(({f,d})=>payRow('due-menu',d.id,avatar(d.user_id),memberName(d.user_id),f.name,d.amount))];
   return rows.length?`<section class="section"><div class="section-head"><h2>${tr("Confirm you received")}</h2></div>${rows.join('')}</section>`:'';
 }
@@ -397,10 +435,16 @@ function expenseDetail(e){
   const amount=e.voided?e.amount:myDue||owed||e.amount;
   const status=e.voided?tr("Voided"):isSettled(e)?tr("Settled"):myDue?(remaining(e,me.user.id,true)?tr("You owe"):tr("Sent · pending")):owed?tr("Owed to you"):participates?tr("Your part settled"):tr("Not included");
   const context=e.kind==='bill'?`${tr("Due")} `+(e.due===day()?tr('today'):fmt(e.due)):memberName(e.payer)+` ${tr("paid")} · `+kr(e.amount);
-  return `<details data-expense="${e.id}"><summary class="expense-summary">${expenseGraphic(e)}<span class="row-main"><span class="row-title">${esc(e.title)}</span><span class="meta">${esc(context)}</span></span><span class="money"><strong>${kr(amount)}</strong><span class="meta ${myDue&&e.due<day()?'overdue':''}">${status}</span></span></summary><div class="expense-detail"><p class="detail-caption">${tr("Total")} ${kr(e.amount)} · ${tr("Due")} ${fmt(e.due)}</p>${e.note?`<p>${esc(e.note)}</p>`:''}${e.shares.map(share=>{const pending=e.settlements.filter(t=>t.payer===share.user_id&&t.status==='sent').reduce((n,t)=>n+t.amount,0);const status=share.user_id===e.payer?(e.kind==='bill'?tr("Collector"):tr("Paid")):e.voided?tr("Voided"):remaining(e,share.user_id)===0?tr("Confirmed"):kr(remaining(e,share.user_id))+` ${tr("remaining")}`+(pending?' · '+kr(pending)+` ${tr("sent")}`:'');return `<div class="row"><div class="row-main"><div class="row-title">${name(share.user_id)}</div><div class="meta">${status}</div></div><span class="money">${kr(share.amount)}</span></div>`;}).join('')}${e.settlements.length?`<h3>${tr("Repayments")}</h3>`:''}${e.settlements.map(repayment=>`<div class="row row-top"><div class="row-main"><span class="row-title">${name(repayment.payer)} · ${kr(repayment.amount)}</span><span class="meta">${repayment.status==='sent'?tr("Awaiting confirmation"):repayment.status==='confirmed'?tr("Receipt confirmed"):tr("Rejected")}</span></div>${repayment.status==='sent'&&e.payer===me.user.id?`<div class="row-actions">${btn(tr("Confirm receipt"),'confirm',`data-id="${repayment.id}"`,'small')}${btn(tr("Reject"),'reject',`data-id="${repayment.id}"`,'quiet small')}</div>`:''}</div>`).join('')}<div class="actions">${!e.voided&&remaining(e,me.user.id,true)>0?btn(tr('pay.title',{name:memberName(e.payer)}),'pay-expense',`data-id="${e.id}"`,'primary'):''}${e.receipt?`<a href="/api/h/${household}/expenses/${e.id}/receipt" target="_blank" rel="noopener">${tr("View receipt")}</a>`:''}${e.created_by===me.user.id||admin()?btn(tr("Change picture"),'expense-picture',`data-id="${e.id}"`,'small')+btn(e.receipt?tr("Replace receipt"):tr("Attach receipt"),'receipt',`data-id="${e.id}"`,'small')+(!e.voided?btn(tr("Void expense"),'void',`data-id="${e.id}"`,'danger small'):''):''}</div></div></details>`;
+  return `<details data-expense="${e.id}"><summary class="expense-summary">${expenseGraphic(e)}<span class="row-main"><span class="row-title">${esc(e.title)}</span><span class="meta">${esc(context)}</span></span><span class="money"><strong>${kr(amount)}</strong><span class="meta ${myDue&&e.due<day()?'overdue':''}">${status}</span></span></summary><div class="expense-detail"><p class="detail-caption">${tr("Total")} ${kr(e.amount)} · ${tr("Due")} ${fmt(e.due)}</p>${e.note?`<p>${esc(e.note)}</p>`:''}${e.shares.map(share=>{const pending=e.settlements.filter(t=>t.payer===share.user_id&&t.status==='sent').reduce((n,t)=>n+t.amount,0);const status=share.user_id===e.payer?(e.kind==='bill'?tr("Collector"):tr("Paid")):e.voided?tr("Voided"):remaining(e,share.user_id)===0?tr("Confirmed"):kr(remaining(e,share.user_id))+` ${tr("remaining")}`+(pending?' · '+kr(pending)+` ${tr("sent")}`:'');return `<div class="row"><div class="row-main"><div class="row-title">${name(share.user_id)}</div><div class="meta">${status}</div></div><span class="money">${kr(share.amount)}</span></div>`;}).join('')}${e.settlements.length?`<h3>${tr("Repayments")}</h3>`:''}${e.settlements.map(repayment=>`<div class="row row-top"><div class="row-main"><span class="row-title">${name(repayment.payer)} · ${kr(repayment.amount)}</span><span class="meta">${repayment.status==='sent'?tr("Awaiting confirmation"):repayment.status==='confirmed'?tr("Receipt confirmed"):repayment.status==='withdrawn'?tr("Withdrawn"):tr("Rejected")}</span></div>${repayment.status==='sent'&&[e.payer,repayment.payer].includes(me.user.id)?btn(e.payer===me.user.id?tr("Confirm receipt"):tr("Undo"),'review-repayment',`data-id="${repayment.batch}"`,'small'):''}</div>`).join('')}<div class="actions">${!e.voided&&remaining(e,me.user.id,true)>0?btn(tr('pay.title',{name:memberName(e.payer)}),'pay-expense',`data-id="${e.id}"`,'primary'):''}${e.receipt?`<a href="/api/h/${household}/expenses/${e.id}/receipt" target="_blank" rel="noopener">${tr("View receipt")}</a>`:''}${e.created_by===me.user.id||admin()?btn(tr("Change picture"),'expense-picture',`data-id="${e.id}"`,'small')+btn(e.receipt?tr("Replace receipt"):tr("Attach receipt"),'receipt',`data-id="${e.id}"`,'small')+(!e.voided?btn(tr("Void expense"),'void',`data-id="${e.id}"`,'danger small'):''):''}</div></div></details>`;
 }
 function renderPayments(){
-  return heading(tr("Payments"),'',btn(tr("Add expense"),'add-expense','','primary'))+summary()+confirmSection()+toPaySection()+waitingSection()+(fundSection()||`<section class="section">${payRowLink}</section>`)+`${expenseGroups()}${data.bills.length?`<section class="section"><div class="section-head"><h2>${tr("Recurring bills")}</h2></div>${data.bills.map(b=>`<div class="row"><div class="row-main"><div class="row-title">${esc(b.title)}</div><div class="meta">${b.active?`${tr("Next:")} `+fmt(b.next_due):tr("Stopped")}</div></div>${b.active&&admin()?btn(tr("Stop"),'stop-bill',`data-id="${b.id}"`,'quiet small'):''}</div>`).join('')}</section>`:''}`;
+  return heading(tr("Payments"),'',btn(tr("Add expense"),'add-expense','','primary'))+summary()+confirmSection()+toPaySection()+waitingSection()+billSection()+(fundSection()||`<section class="section">${payRowLink}</section>`)+expenseGroups();
+}
+function billSection(){
+  return data.bills.length?`<section class="section" id="recurring-bills"><div class="section-head"><h2>${tr("Recurring bills")}</h2></div>${data.bills.map(b=>payRow('bill-menu',b.id,`<span class="item-symbol">${expenseGraphic(b)}</span>`,b.title,b.active?`${tr("Next:")} `+fmt(b.next_due):tr("Stopped"),b.amount)).join('')}</section>`:'';
+}
+function billSheet(b){
+  modal(b.title,`<p><strong>${kr(b.amount)}</strong> · ${b.active?`${tr("Next:")} `+fmt(b.next_due):tr("Stopped")}</p><p class="muted">${tr("Paid by / pay to")}: ${name(b.payer)}</p>${b.shares.filter(s=>s.amount>0).map(s=>`<div class="row">${avatar(s.user_id)}<div class="row-main">${name(s.user_id)}</div><strong>${kr(s.amount)}</strong></div>`).join('')}${b.note?`<p>${esc(b.note)}</p>`:''}<div class="record-menu">${b.canEdit?btn(tr("Edit bill"),'edit-bill',`data-id="${b.id}"`):''}${b.active&&admin()?btn(tr("Stop"),'stop-bill',`data-id="${b.id}"`,'danger'):''}</div>${formError}`);
 }
 const payRowLink=`<button type="button" class="payment-row" data-action="navigate" data-page="fund"><span class="item-symbol">${graphic('coins')}</span><span class="row-main"><span class="row-title">${tr("Set up a shared fund")}</span></span><span class="chevron">${icon('next')}</span></button>`;
 const dueStatus=d=>({due:d.due<day()?`${tr("Overdue")} · `+fmt(d.due):`${tr("Due")} `+(d.due===day()?tr('today'):fmt(d.due)),sent:tr("Waiting for confirmation"),confirmed:tr("Received"),waived:tr("Skipped")}[d.status]);
@@ -611,10 +655,10 @@ function invitations(){
   }).join('');
   modal(tr("Invitations"),`<form data-form="invite">${field(tr("Email address"),'email','email','','required maxlength="254" autocomplete="off" placeholder="name@example.com"')}${actions(tr("Send invitation"))}</form><p class="fine muted">${tr("Pending means invited, not confirmed delivery. Resending replaces the old link.")}</p>${list}`);
 }
-function offerUndo(result){
+function offerUndo(result,text=tr("List updated"),action='undo-list'){
   if(!result?.undo)return;
   clearTimeout(noticeTimer);
-  $('#notice').innerHTML=`${tr("List updated")} `+btn(tr("Undo"),'undo-list',`data-id="${result.undo}"`,'small');
+  $('#notice').innerHTML=`${text} `+btn(tr("Undo"),action,`data-id="${result.undo}"`,'small');
   noticeTimer=setTimeout(()=>$('#notice').replaceChildren(),12000);
 }
 function exportDialog(){
@@ -739,16 +783,29 @@ async function reload({quiet=false,target=household,to=null}={}){
     }
   }finally{if(seq===sequence)switching=false;}
 }
-function expenseForm(){
-  modal(tr("Add expense"),`<form data-form="expense" data-method="equal">${field(tr("Description"),'title','text','',`required maxlength="160" placeholder="${tr("e.g. Sofa")}"`)}${pictureField('expense')}${field(tr("Amount (NOK)"),'amount','text','','required inputmode="decimal" placeholder="0.00"')}<div class="form-grid">${select(tr("Paid by / pay to"),'payer',memberOptions(),me.user.id)}${select(tr("Type"),'kind',[{value:'purchase',label:tr("Purchase")},{value:'bill',label:tr("Bill")}],'purchase')}</div><fieldset class="split-method"><legend>${tr("Split")}</legend><input type="hidden" name="method" value="equal"><div class="segmented" role="group" aria-label="${tr("Split method")}">${['equal','percentage','fixed'].map((method,i)=>`<button type="button" data-action="split-mode" data-method="${method}" aria-pressed="${i===0}">${[tr("Equal"),tr("Percent"),tr("Fixed")][i]}</button>`).join('')}</div></fieldset><fieldset class="participants"><legend class="sr-only">${tr("Participants")}</legend>${data.members.map(m=>`<div class="participant"><label class="check"><input type="checkbox" name="participant" value="${m.id}" checked><span>${esc(m.name)}</span></label><input class="share-value hidden" name="share-${m.id}" aria-label="${tr("Share for")} ${esc(m.name)}" value="0" inputmode="decimal"><output class="share-amount money" data-user="${m.id}"></output></div>`).join('')}</fieldset><div class="preview" aria-live="polite"></div><details class="advanced-fields"><summary>${tr("Details")}</summary>${field(tr("Due date"),'due','date',day(),'required')}${select(tr("Category"),'category',['Furniture','Groceries','Electricity','Rent','Other'].map(label=>({value:label,label:tr(label)})),'Other')}<label class="check monthly-option hidden"><input type="checkbox" name="monthly">${tr("Repeat monthly")}</label><div class="field"><label>${tr("Note")}<textarea name="note" maxlength="2000"></textarea></label></div></details>${actions(tr("Save expense"))}</form>`);updatePreview();
+// A new expense gets two weeks to be paid; the date is in plain sight and easy to change.
+function expenseForm(bill){
+  const method=bill?.method||'equal',share=uid=>bill?.shares.find(s=>s.user_id===uid)?.amount;
+  const percent={};
+  if(method==='percentage'){ // Only amounts are stored. Rounding by largest remainder keeps the sum at exactly 100 %.
+    const parts=bill.shares.map(s=>({id:s.user_id,whole:Math.floor(s.amount*10000/bill.amount),rem:s.amount*10000%bill.amount}));
+    let left=10000-parts.reduce((n,p)=>n+p.whole,0);
+    for(const p of parts.sort((a,b)=>b.rem-a.rem))percent[p.id]=plain(p.whole+(left-->0?1:0));
+  }
+  const shareValue=uid=>share(uid)===undefined||method==='equal'?'0':method==='percentage'?percent[uid]:plain(share(uid));
+  modal(bill?tr("Edit bill"):tr("Add expense"),`<form data-form="${bill?'bill':'expense'}" data-id="${bill?.id||''}" data-method="${method}">${bill?`<p class="fine muted">${tr("Changes apply to future bills. Bills already added stay the same.")}</p>`:''}${field(tr("Description"),'title','text',bill?.title||'',`required maxlength="160" placeholder="${tr("e.g. Sofa")}"`)}${pictureField('expense',bill)}<div class="form-grid">${field(tr("Amount (NOK)"),'amount','text',bill?plain(bill.amount).replace('.',','):'','required inputmode="decimal" placeholder="0.00"')}${field(bill?tr("Next due date"):tr("Due date"),'due','date',bill?.next_due||inDays(14),'required')}</div><div class="form-grid">${select(tr("Paid by / pay to"),'payer',memberOptions(),bill?.payer||me.user.id)}${bill?'<input type="hidden" name="kind" value="bill">':select(tr("Type"),'kind',[{value:'purchase',label:tr("Purchase")},{value:'bill',label:tr("Bill")}],'purchase')}</div>${bill?'':`<label class="check monthly-option hidden"><input type="checkbox" name="monthly">${tr("Repeat monthly")}</label>`}<fieldset class="split-method"><legend>${tr("Split")}</legend><input type="hidden" name="method" value="${method}"><div class="segmented" role="group" aria-label="${tr("Split method")}">${['equal','percentage','fixed'].map((way,i)=>`<button type="button" data-action="split-mode" data-method="${way}" aria-pressed="${way===method}">${[tr("Equal"),tr("Percent"),tr("Fixed")][i]}</button>`).join('')}</div></fieldset><fieldset class="participants"><legend class="sr-only">${tr("Participants")}</legend>${data.members.map(m=>`<div class="participant"><label class="check"><input type="checkbox" name="participant" value="${m.id}" ${!bill||share(m.id)!==undefined?'checked':''}><span>${esc(m.name)}</span></label><input class="share-value hidden" name="share-${m.id}" aria-label="${tr("Share for")} ${esc(m.name)}" value="${shareValue(m.id)}" inputmode="decimal"><output class="share-amount money" data-user="${m.id}"></output></div>`).join('')}</fieldset><div class="preview" aria-live="polite"></div><details class="advanced-fields"><summary>${tr("Details")}</summary>${select(tr("Category"),'category',['Furniture','Groceries','Electricity','Rent','Other'].map(label=>({value:label,label:tr(label)})),bill?.category||'Other')}<div class="field"><label>${tr("Note")}<textarea name="note" maxlength="2000">${esc(bill?.note||'')}</textarea></label></div></details>${actions(bill?undefined:tr("Save expense"))}</form>`);
+  if(bill)$('#dialog form')._previous={...Object.fromEntries(['title','category','amount','payer','method','note','next_due'].map(k=>[k,bill[k]])),shares:JSON.stringify(bill.shares)};
+  updatePreview();
 }
 function expenseParticipants(form){return $$('input[name=participant]:checked',form).map(i=>({user_id:i.value,value:form.elements['share-'+i.value].value}));}
 function updatePreview(){
-  const form=$('form[data-form=expense]');if(!form)return;
+  const form=$('form[data-form=expense],form[data-form=bill]');if(!form)return;
   const method=form.elements.method.value;form.dataset.method=method;
   $$('.share-value',form).forEach(i=>i.classList.toggle('hidden',method==='equal'));
-  $('.monthly-option',form).classList.toggle('hidden',form.elements.kind.value!=='bill');
-  if(form.elements.kind.value!=='bill')form.elements.monthly.checked=false;
+  if(form.elements.monthly){
+    $('.monthly-option',form).classList.toggle('hidden',form.elements.kind.value!=='bill');
+    if(form.elements.kind.value!=='bill')form.elements.monthly.checked=false;
+  }
   const typed=form.elements.amount.value.trim(),amount=oreOf(typed);
   const selected=expenseParticipants(form).sort((a,b)=>a.user_id.localeCompare(b.user_id));
   let message=typed&&parseAmount(typed)===null?tr("Enter an amount with at most two decimals."):'',shares=[];
@@ -763,7 +820,7 @@ function updatePreview(){
 
 document.addEventListener('submit',async event=>{
   const form=event.target;if(!form.dataset.form)return;event.preventDefault();if(form._busy)return;form._busy=true;const error=$('.error',form);error.textContent='';const submit=$('button[type=submit],button:not([type])',form);if(submit)submit.disabled=true;const values=Object.fromEntries(new FormData(form));
-  if(['expense','fund','entry','balance','shopping'].includes(form.dataset.form)||form.dataset.form==='chore'&&!form.dataset.id){
+  if(['expense','bill','fund','entry','balance','shopping'].includes(form.dataset.form)||form.dataset.form==='chore'&&!form.dataset.id){
     const signature=JSON.stringify([...new FormData(form)]);
     if(signature!==form._signature){form._signature=signature;form._key=crypto.randomUUID();}
     values.requestId=form._key;
@@ -791,6 +848,7 @@ document.addEventListener('submit',async event=>{
     if(type==='rule')await api(`/h/${household}/rules${form.dataset.id?'/'+form.dataset.id+'/edit':''}`,values);
     if(type==='away')await api(`/h/${household}/away`,{...values,user_id:form.dataset.id});
     if(type==='expense')await api(`/h/${household}/expenses`,{...values,participants:expenseParticipants(form),monthly:form.elements.monthly.checked});
+    if(type==='bill')await api(`/h/${household}/bills/${form.dataset.id}/edit`,{...values,participants:expenseParticipants(form),previous:form._previous});
     if(type==='swap')await api(`/h/${household}/chores/${form.dataset.id}/swap`,{...values,exchange:form.elements.exchange.value});
     if(type==='reassign')await api(`/h/${household}/chores/${form.dataset.id}/reassign`,values);
     if(type==='shopping'||type==='edit-shopping')await api(`/h/${household}/shopping${type==='edit-shopping'?'/'+form.dataset.id:''}`,{...values,previous:type==='edit-shopping'?{title:values.oldTitle,quantity:values.oldQuantity}:undefined});
@@ -821,6 +879,9 @@ document.addEventListener('click',async event=>{
     if(action==='ledger'){await showLedger(record);return;}
     if(action==='ledger-page'){const f=button.form;await showLedger(f.dataset.id,{...Object.fromEntries(new FormData(f)),offset:button.dataset.offset});return;}
     if(action==='undo-list'){await api(path+'/shopping/undo',{undo:record});await reload();notify(tr("Change undone."));return;}
+    if(action==='undo-chore'){button.disabled=true;await api(`${path}/chores/${record}/undo`,{});closeModal();await reload();notify(tr("Change undone."));return;}
+    if(action==='bill-menu'){billSheet(data.bills.find(b=>b.id===record));return;}
+    if(action==='edit-bill'){expenseForm(data.bills.find(b=>b.id===record));return;}
     if(action==='seen'){markDigestSeen();return;}
     if(action==='older'){
       const h=household;button.disabled=true;
@@ -882,7 +943,7 @@ document.addEventListener('click',async event=>{
     if(action==='vipps'){if($('.paid-button').disabled){event.preventDefault();return;}vippsOpened=true;setTimeout(()=>{if(vippsOpened&&button.closest('dialog[open]')&&document.visibilityState==='visible'&&document.hasFocus())notify(tr("Vipps did not open. Open it yourself, then come back and tap “I’ve paid”."));},2500);return;}
     if(action==='pay-person'||action==='pay-due'){personSheet(record,action==='pay-due');return;}
     if(action==='pay-expense'){const e=data.expenses.find(e=>e.id===record);paySheet({uid:e.payer,amount:remaining(e,me.user.id,true),title:memberName(e.payer),call:'expense',id:record});return;}
-    if(action==='paid'){updatePay();if(button.disabled)return;button.disabled=true;const amount=button.dataset.amount;await ({person:()=>api(path+'/pay',{user_id:record,amount,total:button.dataset.total,...button._scope}),expense:()=>api(`${path}/expenses/${record}/settle`,{amount,total:button.dataset.total}),due:()=>api(`${path}/dues/${record}/sent`,{})}[button.dataset.call])();closeModal();notify(tr("Marked as paid. Waiting for confirmation."));await reload();return;}
+    if(action==='paid'){updatePay();if(button.disabled)return;button.disabled=true;const amount=button.dataset.amount,requestId=button._key||=crypto.randomUUID();await ({person:()=>api(path+'/pay',{user_id:record,amount,total:button.dataset.total,...button._scope,requestId}),expense:()=>api(`${path}/expenses/${record}/settle`,{amount,total:button.dataset.total,requestId}),due:()=>api(`${path}/dues/${record}/sent`,{})}[button.dataset.call])();closeModal();notify(tr("Marked as paid. Waiting for confirmation."));await reload();return;}
     if(action==='due-menu'){
       const {f,d}=openDues().find(x=>x.d.id===record),own=d.user_id===me.user.id;
       if(f.holder!==me.user.id){if(d.status==='due')paySheet({uid:f.holder,amount:d.amount,title:f.name,call:'due',id:d.id});else modal(f.name,`<p>${tr("You marked")} ${kr(d.amount)} ${tr("as paid.")} ${name(f.holder)} ${tr("has not confirmed it yet.")}</p><div class="record-menu">${btn(tr("I haven’t paid after all"),'due-reject',`data-id="${d.id}"`)}</div>`);return;}
@@ -931,11 +992,11 @@ document.addEventListener('click',async event=>{
       const recurrence=c.repeat_days?everyDays(c.repeat_days)+(c.rotation.length>1?c.rotation_mode==='fair'?` · ${tr("Goes to whoever has done least")}`:` · ${tr("Takes turns")}`:''):'';
       const plan=c.upcoming?.length?`<ol class="turn-list"><li>${avatar(c.assignee,'tiny')}<span>${name(c.assignee)}</span><span class="meta">${tr("Now")}</span></li>${c.upcoming.map(t=>`<li>${avatar(t.user_id,'tiny')}<span>${name(t.user_id)}</span><span class="meta">${fmt(t.due)}</span></li>`).join('')}</ol>`:'';
       const manage=c.canManage?btn(tr("Change picture"),'chore-picture',`data-id="${record}"`)+btn(tr("Delete chore"),'delete-chore',`data-id="${record}"`,'danger'):'';
-      const menu=c.done?manage:[c.assignee===me.user.id&&data.members.length>1?c.swap_to?btn(tr("Cancel request"),'cancel-swap',`data-id="${record}" data-request="${c.swap_id||''}"`):btn(tr("Swap or ask for help"),'swap',`data-id="${record}"`):'',c.swap_to===me.user.id?swapButtons(c):'',admin()?btn(tr("Edit chore"),'edit-chore',`data-id="${record}"`)+btn(tr("Give to someone else"),'reassign',`data-id="${record}"`):'',manage].join('');
+      const menu=c.done?(c.canUndo?btn(tr("Mark as not done"),'undo-chore',`data-id="${record}"`):'')+manage:[c.assignee===me.user.id&&data.members.length>1?c.swap_to?btn(tr("Cancel request"),'cancel-swap',`data-id="${record}" data-request="${c.swap_id||''}"`):btn(tr("Swap or ask for help"),'swap',`data-id="${record}"`):'',c.swap_to===me.user.id?swapButtons(c):'',admin()?btn(tr("Edit chore"),'edit-chore',`data-id="${record}"`)+btn(tr("Give to someone else"),'reassign',`data-id="${record}"`):'',manage].join('');
       modal(c.title,(recurrence?'<p class="muted recurrence">'+esc(recurrence)+'</p>':'')+(c.swap_to?terms(c,c.swap_to===me.user.id):'')+plan+'<div class="record-menu">'+(menu||`<p class="muted">${tr("Assigned to")} `+name(c.assignee)+'</p>')+'</div>');return;
     }
     if(action==='shopping-menu'){const s=data.shopping.find(s=>s.id===record);modal(s.title,'<div class="record-menu">'+btn(tr("Edit item"),'edit-shopping',`data-id="${record}"`)+btn(tr("Remove item"),'remove-shopping',`data-id="${record}"`,'danger')+'</div>');return;}
-    if(action==='review-repayment'){const expense=data.expenses.find(e=>e.settlements.some(s=>s.id===record));const settlement=expense.settlements.find(s=>s.id===record);modal(tr("Confirm repayment"),'<p>'+name(settlement.payer)+' · '+kr(settlement.amount)+'</p><p class="muted">'+esc(expense.title)+'</p><div class="record-menu">'+btn(tr("Confirm receipt"),'confirm',`data-id="${record}"`)+btn(tr("Reject repayment"),'reject',`data-id="${record}"`,'danger')+'</div>');return;}
+    if(action==='review-repayment'){reviewPayment(record);return;}
     if(action==='reload'){await reload();return;}
     if(action==='logout'){await disablePush().catch(()=>{});await api('/auth/logout',{});signOut();return;}
     if(action==='resend-logged'){await api('/auth/resend',{email:me.user.email});notify(tr("Verification email requested."));return;}
@@ -952,16 +1013,21 @@ document.addEventListener('click',async event=>{
     if(action==='manage-member'){const m=data.members.find(m=>m.id===record);modal(m.name,`<div class="stack">${btn(m.role==='admin'?tr("Make member"):tr("Make administrator"),'role',`data-id="${record}" data-role="${m.role==='admin'?'member':'admin'}"`)}${btn(tr("Transfer ownership"),'role',`data-id="${record}" data-role="owner"`)}${btn(tr("Remove from household"),'remove-member',`data-id="${record}"`,'danger')}</div>${formError}`);return;}
     if(action==='export'){exportDialog();return;}
     const bill=data?.bills.find(b=>b.id===data.expenses.concat(extraExpenses).find(e=>e.id===record)?.template_id);
-    const destructive={'remove-picture':tr("Remove your picture?"),void:tr("Void this expense? It stays in the history.")+(bill?.active?` ${tr("Future bills continue. Next:")} `+fmt(bill.next_due).replace(/\.$/,'')+tr('. Use Recurring bills to stop the series.'):''),reject:tr("Reject this repayment? The amount will become unpaid again."),confirm:tr("Confirm you received this repayment?"),leave:tr("Leave this household? Outstanding obligations must be settled first."),revoke:tr("Revoke this invitation?"), 'remove-member':tr("Remove this member from the household?"),'stop-bill':tr("Stop future bills? Existing expenses stay in the ledger."),'clear-shopping':tr("Remove all checked items?"), 'remove-shopping':tr("Remove this shopping item?"),'rule-remove':tr("Remove this house rule?"),'fund-close':tr("Close this fund? Its history stays visible."),'fund-reverse':tr("Reverse this entry? Both entries stay in the history."),'due-waive':tr("Skip this payment? The person will no longer owe it.")};
+    const destructive={'remove-picture':tr("Remove your picture?"),void:tr("Void this expense? It stays in the history.")+(bill?.active?` ${tr("Future bills continue. Next:")} `+fmt(bill.next_due).replace(/\.$/,'')+tr('. Use Recurring bills to stop the series.'):''),reject:tr("Reject this repayment? The amount will become unpaid again."),leave:tr("Leave this household? Outstanding obligations must be settled first."),revoke:tr("Revoke this invitation?"), 'remove-member':tr("Remove this member from the household?"),'stop-bill':tr("Stop future bills? Existing expenses stay in the ledger."),'clear-shopping':tr("Remove all checked items?"), 'remove-shopping':tr("Remove this shopping item?"),'rule-remove':tr("Remove this house rule?"),'fund-close':tr("Close this fund? Its history stays visible."),'fund-reverse':tr("Reverse this entry? Both entries stay in the history."),'due-waive':tr("Skip this payment? The person will no longer owe it.")};
     if(action==='clear-shopping'&&checking)await checking;
     if(destructive[action]&&!confirm(destructive[action]))return;
     if(action==='role'&&button.dataset.role==='owner'&&!confirm(tr("Transfer ownership to this member? You will become an administrator.")))return;
     button.disabled=true;
-    const calls={'remove-picture':()=>api('/picture',{},'DELETE'),...Object.fromEntries(['confirm','reject','waive'].map(x=>['due-'+x,()=>api(`${path}/dues/${record}/${x}`,{})])),...Object.fromEntries(['up','down','remove'].map(x=>['rule-'+x,()=>api(`${path}/rules/${record}/${x}`,{})])),'fund-close':()=>api(`${path}/funds/${record}/close`,{}),'fund-reverse':()=>api(`${path}/funds/${button.dataset.fund}/reverse`,{id:record}),complete:()=>api(`${path}/chores/${record}/complete`,{}),...Object.fromEntries(['accept','decline','cancel'].map(x=>[x+'-swap',()=>api(`${path}/chores/${record}/${x}`,{request_id:button.dataset.request||null})])),'stop-chore':()=>api(`${path}/chores/${record}/stop`,{}),confirm:()=>api(`${path}/settlements/${record}/confirm`,{}),reject:()=>api(`${path}/settlements/${record}/reject`,{}),void:()=>api(`${path}/expenses/${record}/void`,{}),'stop-bill':()=>api(path+'/bills/stop',{id:record}),revoke:()=>api(path+'/revoke',{id:record}),role:()=>api(path+'/member',{user_id:record,role:button.dataset.role}),leave:()=>api(path+'/leave',{}),'remove-member':()=>api(path+'/leave',{user_id:record}),'clear-shopping':()=>api(path+'/shopping/clear',{}),'remove-shopping':()=>api(path+'/shopping/'+record,{},'DELETE')};
-    if(calls[action]){const result=await calls[action]();closeModal();notify(tr("Saved."));await reload();offerUndo(result);}
-  }catch(e){if($('#dialog').open&&$('.error',$('#dialog')))$('.error',$('#dialog')).textContent=e.message;else notify(e.message);}finally{button.disabled=false;}
+    const calls={'remove-picture':()=>api('/picture',{},'DELETE'),...Object.fromEntries(['confirm','reject','waive'].map(x=>['due-'+x,()=>api(`${path}/dues/${record}/${x}`,{})])),...Object.fromEntries(['up','down','remove'].map(x=>['rule-'+x,()=>api(`${path}/rules/${record}/${x}`,{})])),'fund-close':()=>api(`${path}/funds/${record}/close`,{}),'fund-reverse':()=>api(`${path}/funds/${button.dataset.fund}/reverse`,{id:record}),complete:()=>api(`${path}/chores/${record}/complete`,{}),...Object.fromEntries(['accept','decline','cancel'].map(x=>[x+'-swap',()=>api(`${path}/chores/${record}/${x}`,{request_id:button.dataset.request||null})])),'stop-chore':()=>api(`${path}/chores/${record}/stop`,{}),...Object.fromEntries(['confirm','reject','withdraw'].map(x=>[x,()=>api(`${path}/payments/${record}/${x}`,{total:button.dataset.total})])),void:()=>api(`${path}/expenses/${record}/void`,{}),'stop-bill':()=>api(path+'/bills/stop',{id:record}),revoke:()=>api(path+'/revoke',{id:record}),role:()=>api(path+'/member',{user_id:record,role:button.dataset.role}),leave:()=>api(path+'/leave',{}),'remove-member':()=>api(path+'/leave',{user_id:record}),'clear-shopping':()=>api(path+'/shopping/clear',{}),'remove-shopping':()=>api(path+'/shopping/'+record,{},'DELETE')};
+    if(calls[action]){const result=await calls[action]();closeModal();notify(tr("Saved."));await reload();if(action==='complete')offerUndo({undo:record},tr("Chore completed."),'undo-chore');else offerUndo(result);}
+  }catch(e){
+    // Someone else got there first: what is on screen is out of date, so show the current state together with the reason.
+    if(e.status===409&&data&&!$('#dialog[open] form')){closeModal();await reload();notify(e.message);}
+    else if($('#dialog').open&&$('.error',$('#dialog')))$('.error',$('#dialog')).textContent=e.message;
+    else notify(e.message);
+  }finally{button.disabled=false;}
 });
-document.addEventListener('change',event=>{const el=event.target;if(el.dataset.shopping)queueCheck(el.dataset.shopping,el.checked);if(el.closest('form[data-form=expense]'))updatePreview();if(el.closest('form[data-form=chore]'))updateRotation();if(el.name==='contributions')$('.plan',el.form).classList.toggle('hidden',!el.checked);});
+document.addEventListener('change',event=>{const el=event.target;if(el.dataset.shopping)queueCheck(el.dataset.shopping,el.checked);if(el.closest('form[data-form=expense],form[data-form=bill]'))updatePreview();if(el.closest('form[data-form=chore]'))updateRotation();if(el.name==='contributions')$('.plan',el.form).classList.toggle('hidden',!el.checked);});
 document.addEventListener('input',event=>{
   if(event.target.closest('.pay-amount'))updatePay();
 
@@ -969,7 +1035,7 @@ document.addEventListener('input',event=>{
     const item=data.recent.find(r=>r.title===event.target.value);if(item)event.target.form.elements.quantity.value=item.quantity;
   }
   if(event.target.form&&['title','category'].includes(event.target.name))refreshPicture(event.target.form);
-  if(event.target.name==='common')$$('.share-value',event.target.form).forEach(i=>i.value=event.target.value);if(event.target.closest('form[data-form=expense]'))updatePreview();});
+  if(event.target.name==='common')$$('.share-value',event.target.form).forEach(i=>i.value=event.target.value);if(event.target.closest('form[data-form=expense],form[data-form=bill]'))updatePreview();});
 window.addEventListener('online',()=>reload({quiet:true}));window.addEventListener('offline',()=>notify(tr("You are offline. Changes need an internet connection.")));
 $('#dialog').addEventListener('close',()=>$('.mobile-more')?.removeAttribute('data-open'));
 $('#dialog').addEventListener('click',event=>{if(event.target!==$('#dialog'))return;const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)leaveDialog();});
