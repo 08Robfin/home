@@ -16,7 +16,7 @@ No default gradients, glassmorphism, glows, oversized rounded rectangles, excess
 Aim for WCAG 2.2 AA: sufficient contrast, visible keyboard focus, semantic controls, accessible names, logical tab order, non-color status cues, reduced motion and accessible error messages. Aim for 44px touch targets. Test 320px mobile width, larger mobile screens and desktop; support zoom and dark mode. Provide clear loading, empty, offline and failure states. Confirm destructive actions or provide undo. Keep form values after errors.
 
 ## Public front page
-`welcome.*` is the one page that may be livelier than the app. Motion there shows how Home works: the phone turns pages and ticks things off, chores change hands and the payment example can be tried. Icons and cards stay still, nothing follows the pointer, and the background is two plain hills. Everything that plays by itself stops with the pause button, and all motion is off with reduced motion. The payment example never opens Vipps and says that no money was sent.
+`welcome.*` is the one page that may be livelier than the app. Motion there shows how Home works: the phone turns pages and ticks things off, chores change hands and the payment example can be tried. Icons and cards stay still, nothing follows the pointer, and the background is two plain hills. The balance card and the sign-in page use the same hills (`--hills` in `styles.css`). Everything that plays by itself stops with the pause button, and all motion is off with reduced motion. The payment example never opens Vipps and says that no money was sent.
 
 ## Review checklist
 - Does every visible element help complete a real task?

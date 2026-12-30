@@ -11,7 +11,7 @@
   --error: #a52c28;
   --shadow: 0 6px 24px #183b2614;
   --raised: 0 1px 2px #14241c0d, 0 12px 22px -14px #14241c38;
-  --scene-light: 1;
+  --hills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cpath d='M0 210Q260 90 560 170T1200 60V300H0Z' fill='%23175443'/%3E%3Cpath d='M0 270Q340 170 700 240T1200 170V300H0Z' fill='%231f6a53'/%3E%3C/svg%3E");
   --input-line: #7a8e80;
   --motion-menu: 280ms;
   --motion-menu-fade: 200ms;
@@ -27,14 +27,14 @@
   color-scheme: dark;
   --bg: #141b17; --surface: #1e2821; --ink: #e9f0e9; --muted: #afbbb1;
   --line: #354238; --accent: #acd1b6; --tint: #2c3e32; --field: #18211b;
-  --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --scene-light: .8; --input-line: #75877a;
+  --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --input-line: #75877a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #141b17; --surface: #1e2821; --ink: #e9f0e9; --muted: #afbbb1;
     --line: #354238; --accent: #acd1b6; --tint: #2c3e32; --field: #18211b;
-    --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --scene-light: .8; --input-line: #75877a;
+    --error: #ffaaa0; --shadow: 0 6px 24px #0003; --raised: 0 1px 2px #0003, 0 14px 22px -14px #000a; --input-line: #75877a;
   }
 }
 * { box-sizing: border-box; }
@@ -113,20 +113,13 @@ main.settings-page { max-width: 800px; width: 100%; }
 .page-head > div { min-width: 0; }
 .page-head p { margin: 0; font-size: .875rem; }
 .page-head > button { flex: none; }
-/* The balance is a picture card: paper layers under white text, lifted by a neutral shadow. No coloured glow. */
-.summary { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: center; gap: 36px; min-height: 200px; padding: 28px; margin-bottom: 28px; border-radius: 16px; color: #fff; background: #123c2d; box-shadow: 0 2px 3px #141d2414, 0 14px 24px -12px #14241c66; }
+/* The balance sits on the same two plain hills as the front page. No coloured glow. */
+.summary { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: center; gap: 36px; min-height: 168px; padding: 28px; margin-bottom: 28px; border-radius: 16px; color: #fff; background: var(--hills) bottom / 100% 72% no-repeat #0f4034; box-shadow: 0 2px 3px #141d2414, 0 14px 24px -12px #14241c66; }
 .summary::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #0003; pointer-events: none; }
 .summary > div { min-width: 0; }
 .summary > div + div { border-left: 1px solid #ffffff3d; padding-left: 36px; }
 .summary span { display: block; color: #ffffffd9; font-size: .875rem; margin-bottom: 6px; }
 .summary strong { display: block; font-size: clamp(1.75rem, 2.8vw, 2.25rem); font-weight: 600; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* Starts where the amounts end, so long numbers push the picture aside instead of covering it. */
-.landscape { position: absolute; z-index: -1; grid-column: 3 / auto; top: 0; left: -36px; width: calc(100% + 36px); height: 100%; background: radial-gradient(circle at 76% 32%, #e9e6b4, #a5d2ae 26%, #5da384 58%, #1d5a45); filter: brightness(var(--scene-light)); mask-image: linear-gradient(90deg, #0000, #000 min(220px, 60%)); }
-.landscape g { transform-origin: 70% 100%; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .landscape g { transition: transform 900ms var(--ease-drawer); }
-  .summary:hover .far { transform: scale(1.015); } .summary:hover .mid { transform: scale(1.04); } .summary:hover .near { transform: scale(1.09); }
-}
 .split-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .split-layout > div { min-width: 0; }
 .section { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; box-shadow: var(--raised); padding: 20px; margin-bottom: 24px; min-width: 0; }
@@ -284,8 +277,23 @@ form[data-method="fixed"] .share-amount { display: none; }
 .auth .brand { margin-bottom: 40px; }
 .auth h1 { font-size: 1.75rem; margin-bottom: 28px; }
 .auth form > button.primary { width: 100%; margin: 4px 0 12px; }
-.auth-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+/* Signing in happens on one card in front of the hills from the front page. */
+html:has(.sign-in) { scrollbar-gutter: auto; background: #0f4034; }
+body:has(.sign-in) { background: var(--hills) bottom / 100% 45vh no-repeat fixed #0f4034; }
+.sign-in { display: flex; flex-direction: column; min-height: var(--app-height); margin: 0 auto; padding: calc(24px + var(--safe-top)) 20px calc(20px + var(--safe-bottom)); }
+.sign-in .brand { align-self: center; margin: auto 0 24px; color: #fff; }
+.sign-card { padding: 28px; border-radius: 20px; background: var(--surface); box-shadow: 0 16px 40px -12px #06201899; }
+.sign-card h1 { margin: 0 0 20px; font-size: 1.5rem; }
+.sign-card form > button.primary { margin-bottom: 8px; }
+.sign-card > .fine { margin: 8px 0 0; }
+.auth-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 16px; }
 .auth-links button { padding-inline: 0; font-size: .875rem; }
+.sign-foot { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 20px; margin: 16px 0 auto; color: #fff; font-size: .875rem; }
+.sign-foot a { display: inline-block; padding: 12px 4px; color: inherit; text-underline-offset: 3px; }
+.sign-foot .language { margin: 0; }
+.sign-foot select { width: auto; field-sizing: content; padding-right: 30px; background-position: right 8px center; border-color: transparent; background-color: transparent; color: inherit; font-size: .875rem; }
+.sign-foot option { background: var(--surface); color: var(--ink); }
+.sign-in :is(.brand, .sign-foot a, .sign-foot select):focus-visible { outline-color: #fff; }
 .auth .feedback { padding: 16px; margin-bottom: 24px; border-radius: 12px; background: var(--tint); font-size: .9375rem; }
 #notice:not(:empty) { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 50; max-width: calc(100% - 32px); padding: 14px 20px; background: var(--ink); color: var(--surface); border-radius: 12px; box-shadow: var(--shadow); font-size: .875rem; }
 .notice-strip { padding: 12px 20px; background: var(--surface); color: var(--error); border-bottom: 1px solid var(--line); font-size: .875rem; }
@@ -316,12 +324,10 @@ form[data-method="fixed"] .share-amount { display: none; }
   .page-head h1 { margin: 0; }
   .page-head p { margin-top: 7px; font-size: .8125rem; }
   .page-head > button { font-size: .8125rem; padding: 10px 12px; }
-  /* Amounts on top, landscape below them. */
-  .summary { grid-template: auto minmax(110px, 1fr) / repeat(2, minmax(0, 1fr)); align-content: stretch; gap: 16px; min-height: 216px; padding: 20px; margin-bottom: 24px; }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 20px; }
   .summary > div + div { padding-left: 16px; }
   .summary strong { font-size: clamp(1.25rem, 6.4vw, 1.75rem); }
   .summary span { font-size: .8125rem; margin-bottom: 4px; }
-  .landscape { grid-area: 2 / auto; top: -32px; left: 0; width: 100%; height: calc(100% + 32px); mask-image: linear-gradient(#0000, #000 38%); }
   .section { margin-bottom: 22px; padding: 18px; }
   .section-head { padding: 10px 10px 6px 16px; }
   .section-head h2 { font-size: 1rem; }
@@ -382,8 +388,8 @@ form[data-method="fixed"] .share-amount { display: none; }
   .participant .share-amount { font-size: .8125rem; white-space: normal; overflow-wrap: anywhere; }
   .participant label { font-size: .875rem; }
   .participant .share-value { font-size: 16px; }
-  .auth { margin: 0 auto; padding: calc(36px + var(--safe-top)) 24px; }
-  .auth .brand { margin-bottom: 36px; }
+  .auth:not(.sign-in) { margin: 0 auto; padding: calc(36px + var(--safe-top)) 24px; }
+  .sign-card { padding: 24px 20px; }
   #notice:not(:empty) { bottom: calc(96px + var(--safe-bottom)); }
   /* Above the dock, so the header stays usable. Toasts and the end of the page make room for it. */
   .update-banner { top: auto; bottom: calc(96px + var(--safe-bottom)); }
@@ -581,15 +587,12 @@ form[data-method="fixed"] .share-amount { display: none; }
 .household-menu > button { margin: 4px 6px 10px 0; }
 .avatar.tiny { font-size: .6rem; }
 @media(max-width:760px){
-  .summary { grid-template-rows: auto minmax(44px,1fr); min-height: 136px; margin-bottom: 16px; }
-  .summary .landscape { top: -18px; height: calc(100% + 18px); }
-  .summary.compact { grid-template-rows: auto minmax(20px,1fr); min-height: 112px; gap: 8px 16px; }
-  .summary.compact .landscape { top: 0; height: 100%; }
-  .summary.long { grid-template: auto auto minmax(28px, 1fr) / minmax(0, 1fr); gap: 8px; }
+  .summary { min-height: 128px; margin-bottom: 16px; }
+  .summary.compact { min-height: 104px; }
+  .summary.long { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .summary.long > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .summary.long > div + div { border: 0; padding: 0; }
   .summary.long span { margin: 0; }
-  .summary.long .landscape { grid-area: 3 / auto; }
   .section > .row-actions > button { flex: 1 1 auto; padding-inline: 12px; }
   .section-foot { padding-inline: 0; }
   .segmented.settings-tabs button { font-size: .78rem; padding-inline: 2px; }

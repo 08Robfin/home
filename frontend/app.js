@@ -1,7 +1,7 @@
 import {tr,locale,lang,languages,validLanguage} from './language.js';
 import {qrSvg} from './qr.js';
 import {pictures} from './pictures.js';
-import {icon,illustration,graphic,landscape,matchArt,expensePicture,expenseGraphic,fundPicture} from './art.js';
+import {icon,illustration,graphic,matchArt,expensePicture,expenseGraphic,fundPicture} from './art.js';
 import {createPager,sheetDismiss} from './swipe.js';
 import {parseAmount} from './amount.js';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
@@ -93,8 +93,8 @@ function applyTheme(value){
 }
 applyTheme(theme);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme(theme));
-function languageControl(){
-  return '<label class="language">'+tr('Language')+'<select data-language>'+Object.entries(languages).map(([key,name])=>'<option value="'+key+'" '+(lang===key?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
+function languageControl(plain=false){ // Without the visible label where space is short.
+  return '<label class="language">'+(plain?'<span class="sr-only">'+tr('Language')+'</span>':tr('Language'))+'<select data-language>'+Object.entries(languages).map(([key,name])=>'<option value="'+key+'" '+(lang===key?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
 }
 document.addEventListener('change',async e=>{
   const control=e.target;
@@ -269,7 +269,7 @@ function leaveDialog(){
   if(!form||['ledger','download'].includes(form.dataset.form)||confirm(tr("Leave this form and discard unsaved changes?")))closeModal();
 }
 function renderAuth(){
-  painted='';
+  painted='';document.querySelector('meta[name="theme-color"]').content='#0f4034';
   if(!pendingToken)history.replaceState(null,'','#'+authMode);
   let mode=pendingToken?.kind||authMode;
   const titles={login:tr("Sign in"),register:tr("Create account"),forgot:tr("Reset password"),resend:tr("Resend verification"),verify:tr("Verify email"),reset:tr("Choose a new password")};
@@ -279,7 +279,7 @@ function renderAuth(){
   if(['login','register','reset'].includes(mode))fields+=field(mode==='reset'?tr("New password"):tr("Password"),'password','password','',`required ${mode==='login'?'':'minlength="12"'} maxlength="128" autocomplete="${mode==='login'?'current-password':'new-password'}"`);
   if(mode==='register')fields+=vippsField()+`<p class="fine muted">${tr("By creating an account, you confirm that you are at least 18 and accept the terms.")} ${legalLinks()}</p>`;
   if(mode==='verify')fields=`<p>${tr("Confirm your email address to use Home.")}</p>`;
-  $('#app').innerHTML=`<main id="main" class="auth">${brand}<h1>${titles[mode]}</h1>${feedback?`<p class="feedback" role="status">${esc(feedback)}</p>`:''}<form data-form="auth" data-mode="${mode}">${fields}${formError}<button class="primary">${mode==='verify'?tr("Verify email"):mode==='forgot'||mode==='resend'?tr("Send email"):titles[mode]}</button></form><div class="auth-links">${btn(mode==='login'?(location.hostname==='home.robfin.no'?tr('Invitation only'):tr("Create account")):tr("Back to sign in"),'auth',`data-mode="${mode==='login'?'register':'login'}"`,'quiet')}${mode==='login'?btn(tr("Forgot password?"),'auth','data-mode="forgot"','quiet'):''}</div>${mode==='register'?`<p class="fine muted">${tr("Use at least 12 characters. You’ll need to verify your email. Only members of your households can see your Vipps number.")}</p>`:''}${mode==='login'?btn(tr("Resend verification email"),'auth','data-mode="resend"','quiet'):''}${sessionStorage.getItem('home.invite')?`<p class="fine muted">${tr("Sign in or register with the email address that received the invitation.")}</p>`:''}${pendingToken?'':languageControl()}</main>`;
+  $('#app').innerHTML=`<main id="main" class="auth sign-in">${brand}<div class="sign-card"><h1>${titles[mode]}</h1>${feedback?`<p class="feedback" role="status">${esc(feedback)}</p>`:''}<form data-form="auth" data-mode="${mode}">${fields}${formError}<button class="primary">${mode==='verify'?tr("Verify email"):mode==='forgot'||mode==='resend'?tr("Send email"):titles[mode]}</button></form><div class="auth-links">${btn(mode==='login'?(location.hostname==='home.robfin.no'?tr('Invitation only'):tr("Create account")):tr("Back to sign in"),'auth',`data-mode="${mode==='login'?'register':'login'}"`,'quiet')}${mode==='login'?btn(tr("Forgot password?"),'auth','data-mode="forgot"','quiet'):''}</div>${mode==='register'?`<p class="fine muted">${tr("Use at least 12 characters. You’ll need to verify your email. Only members of your households can see your Vipps number.")}</p>`:''}${sessionStorage.getItem('home.invite')?`<p class="fine muted">${tr("Sign in or register with the email address that received the invitation.")}</p>`:''}</div><div class="sign-foot">${pendingToken?'':languageControl(true)}<span>${legalLinks()}</span></div></main>`;
 }
 const pageContent=p=>({home:renderHome,chores:renderChores,payments:renderPayments,fund:renderFund,shopping:renderShopping,rules:renderRules,settings:renderSettings}[p])();
 // Redraws everything around a form while the form itself stays in place, so text, focus and the phone keyboard survive.
@@ -302,6 +302,7 @@ function paint(html){
 }
 function render(animateNav=false){
   if(!me||pendingToken){renderAuth();return;}
+  if($('.sign-in'))applyTheme(theme);
   if(!linkedPage())linkPage(true);
   linkPage();
   const nav=Object.keys(PAGES).map(n=>`<a class="nav-button ${page===n?'active':''}" href="/${pageHash(n)}" data-action="navigate" data-page="${n}" ${page===n?'aria-current="page"':''}>${icon(n)}<span>${PAGES[n]}</span></a>`).join('');
@@ -431,7 +432,7 @@ function confirmSection(){
 function fundSection(){const open=data.funds.filter(f=>!f.closed);return open.length?`<section class="section"><div class="section-head"><h2>${tr("Shared fund")}</h2></div>${open.map(f=>`<button type="button" class="payment-row" data-action="navigate" data-page="fund"><span class="item-symbol">${graphic('coins')}</span><span class="row-main"><span class="row-title">${esc(f.name)}</span><span class="meta">${tr("Held by")} ${name(f.holder)}</span></span><strong class="money ${f.balance<0?'overdue':''}">${kr(f.balance)}</strong><span class="chevron">${icon('next')}</span></button>`).join('')}</section>`:'';}
 function summary(){
   const t=totals(),owe=kr(t.owe),owed=kr(t.owed),long=Math.max(owe.length,owed.length)>12; // Long amounts get a line each on a phone.
-  return `<div class="summary ${page==='payments'?'compact':''} ${long?'long':''}">${landscape}<div><span>${tr("Left to pay")}</span><strong>${owe}</strong></div><div><span>${tr("Owed to you")}</span><strong>${owed}</strong></div></div>`;
+  return `<div class="summary ${page==='payments'?'compact':''} ${long?'long':''}"><div><span>${tr("Left to pay")}</span><strong>${owe}</strong></div><div><span>${tr("Owed to you")}</span><strong>${owed}</strong></div></div>`;
 }
 function renderHome(){
   const chores=data.chores.filter(c=>!c.done&&c.assignee===me.user.id).slice(0,3);
