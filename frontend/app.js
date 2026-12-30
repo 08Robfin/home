@@ -3,6 +3,7 @@ import {qrSvg} from './qr.js';
 import {pictures} from './pictures.js';
 import {icon,illustration,graphic,landscape,matchArt,expensePicture,expenseGraphic,fundPicture} from './art.js';
 import {createPager,sheetDismiss} from './swipe.js';
+import {parseAmount} from './amount.js';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kr=n=>new Intl.NumberFormat(locale,{style:'currency',currency:'NOK',minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}).format(n/100);
@@ -10,6 +11,8 @@ const plain=n=>(n/100).toFixed(2);
 const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo'}).format(new Date());
 const fmt=d=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'short'}).format(new Date(d+'T12:00:00Z'));
 const dateLabel=d=>`${d<day()?`${tr("Overdue")} · `:d===day()?`${tr("Today")} · `:''}${fmt(d)}`;
+// Norwegian short months already end in a full stop.
+const fullStop=s=>s.endsWith('.')?s:s+'.';
 const dateClass=d=>d<day()?'overdue':'';
 // Inline, because an <img> is fetched again on every render and blinks between pages. Same drawing as icon.svg.
 const logo='<svg viewBox="0 0 120 120" class="logo" aria-hidden="true"><g transform="translate(1 -1) rotate(10 60 60)"><rect x="80" y="12" width="18" height="35" rx="5" fill="#ffcb62"/><path transform="translate(0 7)" fill="#174d40" d="M10 55Q10 47 17 42L50 15Q60 7 70 15L103 42Q110 47 110 55V89Q110 101 97 101H23Q10 101 10 89Z"/><path fill="#46c393" d="M10 55Q10 47 17 42L50 15Q60 7 70 15L103 42Q110 47 110 55V89Q110 101 97 101H23Q10 101 10 89Z"/><g fill="#113e34"><rect x="33" y="48" width="12" height="21" rx="6"/><rect x="75" y="48" width="12" height="21" rx="6"/></g><path d="M47 77Q60 91 73 77" stroke="#113e34" stroke-width="7.5" stroke-linecap="round" fill="none"/></g></svg>';
@@ -19,10 +22,14 @@ let noticeTimer,sequence=0,switching=false,version='',settingsTab='Account',week
 let lastVisit=0,visitKey='',extraExpenses=[],nextPage=null;
 const draft=()=>!!$('dialog[open] form, dialog[open].pay-sheet, #app form[data-dirty]');
 function signOut(){
-  sequence++;switching=false;closeModal();$('#dialog').replaceChildren();$('#notice').replaceChildren();
+  sequence++;switching=false;checks.clear();closeModal();$('#dialog').replaceChildren();$('#notice').replaceChildren();
   me=data=household=null;version=visitKey='';extraExpenses=[];page='home';settingsTab='Account';linkPage(true);document.title='Home.';render();
 }
-function dirtyGuard(){return !draft()||confirm(tr("Leave this form and discard unsaved changes?"));}
+function dirtyGuard(){
+  if(!draft())return true;
+  if(!confirm(tr("Leave this form and discard unsaved changes?")))return false;
+  $$('#app form[data-dirty]').forEach(form=>delete form.dataset.dirty);return true;
+}
 document.addEventListener('input',e=>{if(e.target.form)e.target.form.dataset.dirty='1';});
 let pushState='checking',pushSubscription=null,serviceRegistration=null,updateWaiting=null;
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -131,17 +138,26 @@ window.addEventListener('hashchange',()=>{
   closeModal();show(next,false);
 });
 
+// The browser's own messages ("Failed to fetch") say nothing useful. A change without an answer may or may not have arrived.
+async function request(url,options={}){
+  try{return await fetch(url,options);}
+  catch{throw new Error(options.method&&options.method!=='GET'?tr("No answer from Home, so the change is not confirmed. Check your connection and try again."):tr("Could not reach Home. Check your connection and try again."));}
+}
+async function readJson(response){
+  try{return await response.json();}
+  catch{const error=new Error(tr("Home is having problems right now. Try again in a moment."));error.status=response.status;throw error;}
+}
 async function api(path,body,method=body===undefined?'GET':'POST') {
   if(!navigator.onLine)throw new Error(tr("You are offline. Reconnect to save changes."));
-  const response=await fetch('/api'+path,{method,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json','X-Home-Request':'1'},body:body===undefined?undefined:JSON.stringify(body)});
+  const response=await request('/api'+path,{method,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json','X-Home-Request':'1'},body:body===undefined?undefined:JSON.stringify(body)});
   if(response.status===401&&me)signOut();
-  const result=await response.json();if(!response.ok){const error=new Error(tr(result.error)||tr("Could not complete this request."));error.status=response.status;throw error;}return result;
+  const result=await readJson(response);if(!response.ok){const error=new Error(tr(result.error)||tr("Could not complete this request."));error.status=response.status;throw error;}return result;
 }
 function notify(message){clearTimeout(noticeTimer);$('#notice').textContent=message;noticeTimer=setTimeout(()=>$('#notice').textContent='',5000);}
 const btn=(label,action,extra='',cls='')=>`<button type="button" class="${cls}" data-action="${action}" ${extra}>${esc(label)}</button>`;
 const field=(label,name,type='text',value='',extra='')=>`<div class="field"><label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label></div>`;
 const select=(label,name,options,value='',extra='')=>`<div class="field"><label>${label}<select name="${name}" ${extra}>${options.map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label></div>`;
-const vippsField=value=>field(tr("Vipps number"),'vipps','tel',value?phoneNumber(value):'',`required inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="${tr("e.g. 912 34 567")}"`);
+const vippsField=value=>field(tr("Vipps number (optional)"),'vipps','tel',value?phoneNumber(value):'',`inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="${tr("e.g. 912 34 567")}"`);
 const phoneNumber=n=>n.replace(/^(\d{3})(\d{2})(\d{3})$/,'$1 $2 $3');
 const vippsLink=number=>number?`https://qr.vipps.no/28/2/01/031/47${number}?v=1`:'vipps://';
 const vippsOf=uid=>data.members.find(m=>m.id===uid)?.vipps;
@@ -192,7 +208,13 @@ $('#dialog').addEventListener('close',restoreBehind);
 window.visualViewport?.addEventListener('resize',restoreBehind);
 document.addEventListener('touchstart',()=>{if(!$('#dialog').open)behind=null;},{passive:true});
 function closeModal(){const d=$('#dialog');if(d.open)d.close();}
+// Every way a person can dismiss a dialog goes through here. Filters have nothing to lose.
+function leaveDialog(){
+  const form=$('#dialog[open] form[data-dirty]');
+  if(!form||['ledger','download'].includes(form.dataset.form)||confirm(tr("Leave this form and discard unsaved changes?")))closeModal();
+}
 function renderAuth(){
+  painted='';
   if(!pendingToken)history.replaceState(null,'','#'+authMode);
   let mode=pendingToken?.kind||authMode;
   const titles={login:tr("Sign in"),register:tr("Create account"),forgot:tr("Reset password"),resend:tr("Resend verification"),verify:tr("Verify email"),reset:tr("Choose a new password")};
@@ -205,6 +227,24 @@ function renderAuth(){
   $('#app').innerHTML=`<main id="main" class="auth">${brand}<h1>${titles[mode]}</h1>${feedback?`<p class="feedback" role="status">${esc(feedback)}</p>`:''}<form data-form="auth" data-mode="${mode}">${fields}${formError}<button class="primary">${mode==='verify'?tr("Verify email"):mode==='forgot'||mode==='resend'?tr("Send email"):titles[mode]}</button></form><div class="auth-links">${btn(mode==='login'?(location.hostname==='home.robfin.no'?tr('Invitation only'):tr("Create account")):tr("Back to sign in"),'auth',`data-mode="${mode==='login'?'register':'login'}"`,'quiet')}${mode==='login'?btn(tr("Forgot password?"),'auth','data-mode="forgot"','quiet'):''}</div>${mode==='register'?`<p class="fine muted">${tr("Use at least 12 characters. You’ll need to verify your email. Only members of your households can see your Vipps number.")}</p>`:''}${mode==='login'?btn(tr("Resend verification email"),'auth','data-mode="resend"','quiet'):''}${sessionStorage.getItem('home.invite')?`<p class="fine muted">${tr("Sign in or register with the email address that received the invitation.")}</p>`:''}${pendingToken?'':languageControl()}</main>`;
 }
 const pageContent=p=>({home:renderHome,chores:renderChores,payments:renderPayments,fund:renderFund,shopping:renderShopping,rules:renderRules,settings:renderSettings}[p])();
+// Redraws everything around a form while the form itself stays in place, so text, focus and the phone keyboard survive.
+let painted='';
+function paintAround(root,fresh,keep,match){
+  const old=[...root.childNodes].find(n=>n.contains(keep)),next=[...fresh.childNodes].find(n=>n.contains(match));
+  while(root.firstChild!==old)root.firstChild.remove();
+  while(root.lastChild!==old)root.lastChild.remove();
+  const nodes=[...fresh.childNodes],at=nodes.indexOf(next);
+  old.before(...nodes.slice(0,at));old.after(...nodes.slice(at+1));
+  if(old!==keep){old.className=next.className;paintAround(old,next,keep,match);}
+}
+function paint(html){
+  const app=$('#app'),view=household+'/'+page,keep=painted===view&&($('form[data-dirty]',app)||document.activeElement?.closest?.('#app form'));
+  const fresh=document.createElement('div');fresh.innerHTML=html;
+  const match=keep&&$$('form',fresh).find(f=>f.dataset.form===keep.dataset.form&&f.dataset.id===keep.dataset.id);
+  if(match){$('#goods',keep)?.replaceChildren(...$('#goods',match).childNodes);paintAround(app,fresh,keep,match);}
+  else app.replaceChildren(...fresh.childNodes);
+  painted=view;
+}
 function render(animateNav=false){
   if(!me||pendingToken){renderAuth();return;}
   if(!linkedPage())linkPage(true);
@@ -217,7 +257,7 @@ function render(animateNav=false){
     (!me.invitations?.length?`<p>${tr("Waiting for an invitation? Check that you signed in with the invited address.")}</p>`:'')+
     `<section class="section"><p class="muted">${tr("Signed in as")} ${esc(me.user.email)}</p><div class="row-actions">${btn(tr("Refresh invitations"),'reload')}${btn(tr("Switch account"),'logout','','quiet')}</div></section>`+btn(tr("Create household"),'create-household');
   else content=(page==='home'?invitationCards():'')+pageContent(page);
-  $('#app').innerHTML=`<div class="layout"><aside class="sidebar">${brand}<nav aria-label="${tr("Main navigation")}">${nav}</nav></aside><div class="workspace"><header class="topbar"><a href="/" class="mobile-brand" aria-label="Home.">${logo}<span>Home.</span></a><button class="household-trigger" type="button" data-action="households" aria-label="${tr("Switch household")}" aria-haspopup="dialog"><span>${esc(me.households.find(h=>h.id===household)?.name||tr("Households"))}</span><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><div class="account"><span class="account-name meta">${esc(me.user.name)}</span>${data?avatar(me.user.id):''}${btn(tr("Sign out"),'logout','','quiet small')}</div></header>${!navigator.onLine?`<div class="notice-strip" role="status">${tr("You’re offline. Reconnect to load and save changes.")}</div>`:''}<div class="pager"><main id="main" class="content ${['settings','rules'].includes(page)?' settings-page':''}" tabindex="-1">${content}</main></div></div><nav class="mobile-dock" aria-label="${tr("Mobile navigation")}"><div class="mobile-tabs" data-selected="${TABS.includes(tabOf(page))?'tab':'none'}">${dock}</div><button class="mobile-more ${['settings','rules'].includes(page)?'active':''}" type="button" data-action="more" aria-label="${tr("More")}" aria-haspopup="dialog"><span class="more-symbol">${icon('more')}${icon('close')}</span><span>${tr("More")}</span></button></nav></div>`;
+  paint(`<div class="layout"><aside class="sidebar">${brand}<nav aria-label="${tr("Main navigation")}">${nav}</nav></aside><div class="workspace"><header class="topbar"><a href="/" class="mobile-brand" aria-label="Home.">${logo}<span>Home.</span></a><button class="household-trigger" type="button" data-action="households" aria-label="${tr("Switch household")}" aria-haspopup="dialog"><span>${esc(me.households.find(h=>h.id===household)?.name||tr("Households"))}</span><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><div class="account"><span class="account-name meta">${esc(me.user.name)}</span>${data?avatar(me.user.id):''}${btn(tr("Sign out"),'logout','','quiet small')}</div></header>${!navigator.onLine?`<div class="notice-strip" role="status">${tr("You’re offline. Reconnect to load and save changes.")}</div>`:''}<div class="pager"><main id="main" class="content ${['settings','rules'].includes(page)?' settings-page':''}" tabindex="-1">${content}</main></div></div><nav class="mobile-dock" aria-label="${tr("Mobile navigation")}"><div class="mobile-tabs" data-selected="${TABS.includes(tabOf(page))?'tab':'none'}">${dock}</div><button class="mobile-more ${['settings','rules'].includes(page)?'active':''}" type="button" data-action="more" aria-label="${tr("More")}" aria-haspopup="dialog"><span class="more-symbol">${icon('more')}${icon('close')}</span><span>${tr("More")}</span></button></nav></div>`);
   if(!data){
     $('.mobile-dock')?.remove();$('.sidebar nav')?.remove();$('.pager')?.classList.remove('pager');
     $('#main').insertAdjacentHTML('beforeend',languageControl());
@@ -373,7 +413,7 @@ function fundView(f){
   const holder=f.holder===me.user.id&&!f.closed,latest=f.dues[0]?.due,shown=f.dues.filter(d=>d.due===latest||['due','sent'].includes(d.status)),amounts=[...new Set(f.participants.map(p=>p.amount))];
   const received=f.dues.filter(d=>d.due===latest&&d.status==='confirmed').length,round=f.dues.filter(d=>d.due===latest&&d.status!=='waived').length;
   return `<section class="fund-card"><div><h2>${esc(f.name)}</h2><strong class="fund-balance ${f.balance<0?'overdue':''}">${kr(f.balance)}</strong>${f.goal?`<p class="fund-goal">${tr("of")} ${kr(f.goal)}</p>`:''}<p class="meta">${tr("Held by")} ${name(f.holder)}${f.closed?` · ${tr("Closed")}`:''}</p>${holder&&!f.goal?btn(tr("Set a goal"),'fund-edit',`data-id="${f.id}"`,'quiet small goal-button'):''}</div>${fundPicture(f)}${holder?`<div class="fund-actions">${btn(tr("Money in"),'fund-in',`data-id="${f.id}"`,'primary')}${btn(tr("Money out"),'fund-out',`data-id="${f.id}"`)}<button class="icon-button" type="button" data-action="fund-menu" data-id="${f.id}" aria-label="${tr("Actions for")} ${esc(f.name)}">${icon('more')}</button></div>`:''}</section>
-  <div class="split-layout"><section class="section"><div class="section-head"><h2>${tr("Contributions")}</h2>${round?`<span class="meta">${received} ${tr("of")} ${round} ${tr("received")}</span>`:''}</div>${f.active?`<p class="section-note">${amounts.length===1?kr(amounts[0])+` ${tr("each")}`:tr("Individual amounts")}, ${every(f)}. ${tr("Next")} ${fmt(f.next_due)}.</p>`:`<p class="section-note">${tr("No regular contributions.")}</p>`}${shown.map(d=>dueRow(f,d)).join('')}</section>
+  <div class="split-layout"><section class="section"><div class="section-head"><h2>${tr("Contributions")}</h2>${round?`<span class="meta">${received} ${tr("of")} ${round} ${tr("received")}</span>`:''}</div>${f.active?`<p class="section-note">${amounts.length===1?kr(amounts[0])+` ${tr("each")}`:tr("Individual amounts")}, ${every(f)}. ${tr("Next")} ${fullStop(fmt(f.next_due))}</p>`:`<p class="section-note">${tr("No regular contributions.")}</p>`}${shown.map(d=>dueRow(f,d)).join('')}</section>
   <section class="section"><div class="section-head"><h2>${tr("Money in and out")}</h2>${btn(tr("History"),'ledger',`data-id="${f.id}"`,'quiet small')}</div>${f.entries.map(e=>`<${holder?'button type="button" data-action="fund-entry" data-id="'+e.id+'"':'div'} class="payment-row ledger ${e.reversed?'reversed':''}"><span class="item-symbol ${e.amount>0?'in':'out'}">${icon(e.amount>0?'plus':'minus')}</span><span class="row-main"><span class="row-title"><span class="sr-only">${e.amount>0?tr("In from"):tr("Out to")} </span>${esc(e.party)}</span><span class="meta">${fmt(e.date)}${e.note?' · '+esc(e.note):''}${e.reversed?` · ${tr("Reversed")}`:''}</span></span><strong class="money">${e.amount>0?'+':'−'}${kr(Math.abs(e.amount))}</strong></${holder?'button':'div'}>`).join('')||empty(tr("Nothing recorded yet."))}</section></div>`;
 }
 function renderFund(){
@@ -386,7 +426,7 @@ function fundForm(f){
 }
 function renderRules(){return heading(tr("House rules"),'',btn(tr("Add rule"),'add-rule','','primary'))+`<section class="section">${data.rules.length?`<ol class="rules">${data.rules.map((r,i)=>`<li class="row"><span class="rule-number" aria-hidden="true">${i+1}</span><div class="row-main"><div class="row-title">${esc(r.title)}</div>${r.body?`<p class="rule-body">${esc(r.body)}</p>`:''}</div>${r.created_by===me.user.id||admin()?`<button class="icon-button" type="button" data-action="rule-menu" data-id="${r.id}" aria-label="${tr("Actions for")} ${esc(r.title)}">${icon('more')}</button>`:''}</li>`).join('')}</ol>`:empty(tr("No house rules yet. Add what you have agreed on."),'board')}</section>`;}
 // The payment sheet only opens Vipps. Nothing is recorded until the payer taps “I’ve paid”.
-const oreOf=value=>{const m=/^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;};
+const oreOf=value=>parseAmount(value)||0;
 let vippsOpened=false;
 function updatePay(){
   const input=$('dialog[open] .pay-amount input');if(!input)return;
@@ -460,14 +500,40 @@ function updateRotation(){
   $('.rotation-fields',form).classList.toggle('hidden',form.elements.repeat_days.value==='0');$('.rotation-list',form).classList.toggle('hidden',mode==='none');$$('.order-buttons',form).forEach(el=>el.classList.toggle('hidden',mode!=='order'));
   $('.mode-help',form).textContent={none:tr("The same person every time."),order:tr("In this order. People who are away are skipped, and accepted swaps are paid back."),fair:tr("Goes to whoever has done the fewest chores in the last 30 days.")}[mode];
 }
-function shoppingRow(s,editable=true){return `<div class="row shopping-item ${s.checked?'done':''}"><label class="shopping-row"><input type="checkbox" data-shopping="${s.id}" ${s.checked?'checked':''}><span class="row-main"><span class="row-title">${esc(s.title)}</span>${s.quantity?`<span class="meta">${esc(s.quantity)}</span>`:''}</span></label>${matchArt(s.title)?graphic(matchArt(s.title)):''}${editable?`<button class="icon-button" type="button" data-action="shopping-menu" data-id="${s.id}" aria-label="${tr("Actions for")} ${esc(s.title)}">${icon('more')}</button>`:''}</div>`;}
+// Check-offs wait here until the server has confirmed each one, so quick taps on a slow connection are neither ignored nor
+// shown as saved too early. `sent` holds the load sequence at confirmation; a later load carries the change itself.
+const checks=new Map();let checking=null;
+const isChecked=s=>checks.has(s.id)?checks.get(s.id).checked:!!s.checked;
+const unsaved=sid=>checks.has(sid)&&checks.get(sid).sent===undefined;
+function paintCheck(sid){
+  const s=data?.shopping.find(s=>s.id===sid),input=$(`#main [data-shopping="${sid}"]`);if(!s||!input)return;
+  input.checked=isChecked(s);const row=input.closest('.shopping-item');row.classList.toggle('done',input.checked);row.classList.toggle('saving',unsaved(sid));
+}
+function queueCheck(sid,checked){checks.set(sid,{checked,home:household});paintCheck(sid);checking||=saveChecks().finally(()=>checking=null);}
+async function saveChecks(){
+  let undo=null,failed='';const next=()=>[...checks].find(([,c])=>c.sent===undefined);
+  while(next()){
+    for(let entry;(entry=next());){
+      const [sid,c]=entry;
+      try{
+        const result=await api(`/h/${c.home}/shopping/${sid}`,{toggle:true,checked:c.checked});
+        if(result.undo)undo={undo:result.undo,home:c.home};
+        if(checks.get(sid)===c){c.sent=sequence;paintCheck(sid);}
+      }catch(e){failed=e.message;if(checks.get(sid)===c){checks.delete(sid);paintCheck(sid);}}
+    }
+    if(!me)return;
+    await reload();
+  }
+  if(failed)notify(failed);else if(undo?.home===household)offerUndo(undo);
+}
+function shoppingRow(s,editable=true){return `<div class="row shopping-item ${isChecked(s)?'done':''} ${unsaved(s.id)?'saving':''}"><label class="shopping-row"><input type="checkbox" data-shopping="${s.id}" ${isChecked(s)?'checked':''}><span class="row-main"><span class="row-title">${esc(s.title)}</span>${s.quantity?`<span class="meta">${esc(s.quantity)}</span>`:''}</span></label>${matchArt(s.title)?graphic(matchArt(s.title)):''}${editable?`<button class="icon-button" type="button" data-action="shopping-menu" data-id="${s.id}" aria-label="${tr("Actions for")} ${esc(s.title)}">${icon('more')}</button>`:''}</div>`;}
 function renderShopping(){return heading(tr("Shopping"),'',data.shopping.some(s=>s.checked)?btn(tr("Clear checked"),'clear-shopping','','quiet small'):'')+`<form data-form="shopping" class="quick-add"><datalist id="goods">${data.recent.map(r=>`<option value="${esc(r.title)}"></option>`).join('')}</datalist><label><span class="sr-only">${tr("Item")}</span><input name="title" placeholder="${tr("e.g. Milk")}" list="goods" required maxlength="160"></label><input name="quantity" maxlength="40" aria-label="${tr("Quantity")}" placeholder="${tr("Qty")}"><button class="primary" aria-label="${tr("Add item")}">${tr("Add")}</button>${formError}</form><section class="section">${data.shopping.map(s=>shoppingRow(s)).join('')||empty(tr("Nothing on the list yet."),'shopping-list')}</section>`;}
 function reminderSchedule(category,label,plural){return '<fieldset class="notification-schedule"><legend><label class="check"><input type="checkbox" name="reminder_'+plural+'" '+(me.user['reminder_'+plural]?'checked':'')+'>'+label+'</label></legend><div class="form-grid">'+select(tr("Remind me"),category+'_reminder_days',Array.from({length:15},(_,i)=>({value:String(i),label:i===0?tr("On the due date"):tr('reminder.days',{count:i})})),String(me.user[category+'_reminder_days']))+field(tr("At"),category+'_reminder_time','time',me.user[category+'_reminder_time'],'required')+'</div></fieldset>';}
 const translateTab=value=>tr(value);
 function renderSettings(){
   const tabs=['Account','Household','Notifications'];
   const picker=`<div class="segmented settings-tabs">${tabs.map(t=>btn(translateTab(t),'settings-tab',`data-tab="${t}" aria-pressed="${settingsTab===t}"`)).join('')}</div>`;
-  return heading(tr("Settings"))+picker+(settingsTab==='Account'?`<section class="section"><h2>${tr("Appearance")}</h2>${languageControl()}${themeControl()}</section><section class="section"><h2>${tr("Your account")}</h2><div class="account-picture">${avatar(me.user.id,'large')}${data.members.find(m=>m.id===me.user.id).picture?btn(tr("Change"),'picture',`aria-label="${tr("Change picture")}"`,'small')+btn(tr("Remove"),'remove-picture',`aria-label="${tr("Remove picture")}"`,'quiet small'):btn(tr("Add picture"),'picture','','small')}</div><form data-form="profile" class="settings-form">${field(tr("Name"),'name','text',me.user.name,'required maxlength="80"')}${vippsField(me.user.vipps)}<p class="fine muted">${tr("People in your households see this number when they pay you.")}</p>${formError}<div class="actions"><button class="primary">${tr("Save preferences")}</button></div></form></section><section class="section"><div class="section-head"><h2>${tr("Sign-in")}</h2></div><div class="row"><div class="row-main"><div class="row-title">${tr("Email")}</div><div class="meta">${esc(me.user.email)}</div></div>${btn(tr("Change"),'change-email',`aria-label="${tr("Change email")}"`,'quiet small')}</div><div class="row"><div class="row-main"><div class="row-title">${tr("Password")}</div></div>${btn(tr("Change"),'change-password',`aria-label="${tr("Change password")}"`,'quiet small')}</div>${me.user.email_unconfirmed?`<div class="row"><div class="row-main"><div class="meta">${tr("Your new address is active. Verify it to enable email reminders and see invitations without opening their links.")}</div>${btn(tr("Verify address"),'verify-address','','small')}</div></div>`:''}</section><section class="section"><h2>${tr("Install Home.")}</h2><p class="fine muted">${tr("On iPhone, open in Safari, choose Share, then Add to Home Screen. Keep “Open as Web App” on if shown. Open the new icon and enable push in Notifications. On other devices, use the browser’s install option. Changes need an internet connection.")}</p></section>`:settingsTab==='Notifications'?`<section class="section"><h2>${tr("Notifications")}</h2><div class="push-settings"><h3>${tr("Push on this device")}</h3><div id="push-controls">${pushControls()}</div></div><form data-form="notifications" class="settings-form">${reminderSchedule('chore',tr("Chores"),'chores')}${reminderSchedule('payment',tr("Payments"),'payments')}<details class="notification-advanced"><summary>${tr("More options")}</summary>${select(tr("Time zone"),'reminder_zone',[...new Set([me.user.reminder_zone,Intl.DateTimeFormat().resolvedOptions().timeZone,...(Intl.supportedValuesOf?.('timeZone')||['Europe/Oslo','UTC'])])].sort().map(value=>({value,label:value.replaceAll('_',' ')})),me.user.reminder_zone)}<label class="check"><input type="checkbox" name="reminder_overdue" ${me.user.reminder_overdue?'checked':''}>${tr("Also remind me daily about overdue items")}</label></details><label class="check"><input type="checkbox" name="reminders" ${me.user.reminders?'checked':''}>${tr("Email reminders")}</label><p class="fine muted">${tr("Up to one daily summary per category. Delivery needs a connection.")}</p><fieldset class="event-options"><legend>${tr("Push right away when")}</legend>${[['chores',tr("A chore becomes yours, or someone wants to swap")],['expenses',tr("An expense or repayment concerns you")],['fund',tr("The shared fund changes")],['shopping',tr("Something is added to the shopping list")],['house',tr("House rules change or someone joins")]].map(([key,label])=>`<label class="check"><input type="checkbox" name="notify_${key}" ${me.user['notify_'+key]?'checked':''}>${label}</label>`).join('')}<label class="check details-option"><input type="checkbox" name="notify_details" ${me.user.notify_details?'checked':''}>${tr("Show names and amounts in notifications")}</label></fieldset>${formError}<div class="actions"><button class="primary">${tr("Save notifications")}</button></div></form></section>`:`<section class="section"><div class="section-head"><h2>${esc(data.household.name)}</h2>${admin()?btn(tr("Rename"),'rename-household','','quiet small'):''}</div>${data.members.map(m=>`<div class="row">${avatar(m.id)}<div class="row-main"><div class="row-title">${esc(m.name)}${m.id===me.user.id?' (you)':''}</div><div class="meta">${esc(m.email)} · ${tr(m.role)}</div></div>${data.role==='owner'&&m.id!==me.user.id?btn(tr("Manage"),'manage-member',`data-id="${m.id}"`,'quiet small'):''}</div>`).join('')}${admin()?btn(tr("Manage invitations"),'invites','','quiet'):''}</section><section class="section"><h2>${tr("Household data")}</h2><p class="fine muted">${tr("Download the household’s expense ledger, chores, shopping list and activity. Choose a period and optionally include receipt files.")}</p><div class="row-actions">${btn(tr("Export data"),'export')}${btn(tr("Create household"),'create-household')}${btn(tr("Leave household"),'leave','','danger')}</div></section><section class="section"><h2>${tr("Recent activity")}</h2><div class="history">${data.audit.map(a=>`<div class="row"><div class="row-main"><span>${esc(a.name)}</span><div class="meta">${esc(tr(a.action.replaceAll("."," ")))} · ${new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(a.created))}</div></div></div>`).join('')||empty(tr("No activity yet."))}</div></section>`);
+  return heading(tr("Settings"))+picker+(settingsTab==='Account'?`<section class="section"><h2>${tr("Appearance")}</h2>${languageControl()}${themeControl()}</section><section class="section"><h2>${tr("Your account")}</h2><div class="account-picture">${avatar(me.user.id,'large')}${data.members.find(m=>m.id===me.user.id).picture?btn(tr("Change"),'picture',`aria-label="${tr("Change picture")}"`,'small')+btn(tr("Remove"),'remove-picture',`aria-label="${tr("Remove picture")}"`,'quiet small'):btn(tr("Add picture"),'picture','','small')}</div><form data-form="profile" class="settings-form">${field(tr("Name"),'name','text',me.user.name,'required maxlength="80"')}${vippsField(me.user.vipps)}<p class="fine muted">${tr("People in your households see this number when they pay you.")}</p>${formError}<div class="actions"><button class="primary">${tr("Save preferences")}</button></div></form></section><section class="section"><div class="section-head"><h2>${tr("Sign-in")}</h2></div><div class="row"><div class="row-main"><div class="row-title">${tr("Email")}</div><div class="meta">${esc(me.user.email)}</div></div>${btn(tr("Change"),'change-email',`aria-label="${tr("Change email")}"`,'quiet small')}</div><div class="row"><div class="row-main"><div class="row-title">${tr("Password")}</div></div>${btn(tr("Change"),'change-password',`aria-label="${tr("Change password")}"`,'quiet small')}</div>${me.user.email_unconfirmed?`<div class="row"><div class="row-main"><div class="meta">${tr("Your new address is active. Verify it to enable email reminders and see invitations without opening their links.")}</div>${btn(tr("Verify address"),'verify-address','','small')}</div></div>`:''}</section><section class="section"><h2>${tr("Install Home.")}</h2><p class="fine muted">${tr("On iPhone, open in Safari, choose Share, then Add to Home Screen. Keep “Open as Web App” on if shown. Open the new icon and enable push in Notifications. On other devices, use the browser’s install option. Changes need an internet connection.")}</p></section>`:settingsTab==='Notifications'?`<section class="section"><h2>${tr("Notifications")}</h2><div class="push-settings"><h3>${tr("Push on this device")}</h3><div id="push-controls">${pushControls()}</div></div><form data-form="notifications" class="settings-form">${reminderSchedule('chore',tr("Chores"),'chores')}${reminderSchedule('payment',tr("Payments"),'payments')}<details class="notification-advanced"><summary>${tr("More options")}</summary>${select(tr("Time zone"),'reminder_zone',[...new Set([me.user.reminder_zone,Intl.DateTimeFormat().resolvedOptions().timeZone,...(Intl.supportedValuesOf?.('timeZone')||['Europe/Oslo','UTC'])])].sort().map(value=>({value,label:value.replaceAll('_',' ')})),me.user.reminder_zone)}<label class="check"><input type="checkbox" name="reminder_overdue" ${me.user.reminder_overdue?'checked':''}>${tr("Also remind me daily about overdue items")}</label></details><label class="check"><input type="checkbox" name="reminders" ${me.user.reminders?'checked':''}>${tr("Email reminders")}</label><p class="fine muted">${tr("Up to one daily summary per category. Delivery needs a connection.")}</p><fieldset class="event-options"><legend>${tr("Push right away when")}</legend>${[['chores',tr("A chore becomes yours, or someone wants to swap")],['expenses',tr("An expense or repayment concerns you")],['fund',tr("The shared fund changes")],['shopping',tr("Something is added to the shopping list")],['house',tr("House rules change or someone joins")]].map(([key,label])=>`<label class="check"><input type="checkbox" name="notify_${key}" ${me.user['notify_'+key]?'checked':''}>${label}</label>`).join('')}<label class="check details-option"><input type="checkbox" name="notify_details" ${me.user.notify_details?'checked':''}>${tr("Show names and amounts in notifications")}</label></fieldset>${formError}<div class="actions"><button class="primary">${tr("Save notifications")}</button></div></form></section>`:`<section class="section"><div class="section-head"><h2>${esc(data.household.name)}</h2>${admin()?btn(tr("Rename"),'rename-household','','quiet small'):''}</div>${data.members.map(m=>`<div class="row">${avatar(m.id)}<div class="row-main"><div class="row-title">${esc(m.name)}${m.id===me.user.id?' '+tr("(you)"):''}</div><div class="meta">${esc(m.email)} · ${tr(m.role)}</div></div>${data.role==='owner'&&m.id!==me.user.id?btn(tr("Manage"),'manage-member',`data-id="${m.id}"`,'quiet small'):''}</div>`).join('')}${admin()?btn(tr("Manage invitations"),'invites','','quiet'):''}</section><section class="section"><h2>${tr("Household data")}</h2><p class="fine muted">${tr("Download the household’s expense ledger, chores, shopping list and activity. Choose a period and optionally include receipt files.")}</p><div class="row-actions">${btn(tr("Export data"),'export')}${btn(tr("Create household"),'create-household')}${btn(tr("Leave household"),'leave','','danger')}</div></section><section class="section"><h2>${tr("Recent activity")}</h2><div class="history">${data.audit.map(a=>`<div class="row"><div class="row-main"><span>${esc(a.name)}</span><div class="meta">${esc(tr(a.action.replaceAll("."," ")))} · ${new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(a.created))}</div></div></div>`).join('')||empty(tr("No activity yet."))}</div></section>`);
 }
 function activityText(a){
   const uid=me.user.id;
@@ -561,7 +627,7 @@ async function download(form,values){
   let count=0;
   if(values.receipts)for(const e of payload.expenses.filter(e=>e.receipt)){
     if(!form.isConnected||!$('#dialog').open)return;
-    const res=await fetch('/api'+base+'/expenses/'+e.id+'/receipt');
+    const res=await request('/api'+base+'/expenses/'+e.id+'/receipt');
     if(res.status===401)signOut();
     if(!res.ok)throw Error(tr("Receipt unavailable. Try again."));
     const blob=await res.blob();
@@ -621,7 +687,7 @@ async function overview(){
 
 let rendered='';
 async function reload({quiet=false,target=household,to=null}={}){
-  if(quiet&&switching)return;
+  if(quiet&&(switching||checking))return;
   const seq=++sequence;
   if(!quiet)switching=true;
   try{
@@ -636,11 +702,11 @@ async function reload({quiet=false,target=household,to=null}={}){
     let fresh=null,etag='';
     if(selected&&account.user.verified){
       const same=selected===household&&data?.household.id===selected;
-      const response=await fetch('/api/h/'+selected+'?compact=1',{headers:same&&version?{'If-None-Match':version}:{}});
+      const response=await request('/api/h/'+selected+'?compact=1',{headers:same&&version?{'If-None-Match':version}:{}});
       if(seq!==sequence)return;
       if(response.status===401){signOut();return;}
       if(response.status!==304&&!response.ok)throw Error(tr("Could not load that household. Try again."));
-      fresh=response.status===304&&same?data:await response.json();
+      fresh=response.status===304&&same?data:await readJson(response);
       etag=response.headers.get('etag')||'';
       if(fresh.household.id!==selected)throw Error(tr("Household changed. Refresh and try again."));
     }
@@ -650,6 +716,7 @@ async function reload({quiet=false,target=household,to=null}={}){
     else if(quiet&&(draft()||$('#dialog').open||pager.busy()||$('input:focus,textarea:focus,select:focus,details[open]')))return;
     if(selected!==household){settingsTab='Account';$('#notice').replaceChildren();closeModal();}
     if(fresh!==data){extraExpenses=[];nextPage=fresh?.more||null;}
+    for(const [sid,c] of checks)if(c.sent<seq)checks.delete(sid);
     me=account;data=fresh;household=selected;version=etag;if(to)page=to;
     localStorage.setItem('home.household',household||'');viewError='';
     if(data){
@@ -682,27 +749,28 @@ function updatePreview(){
   $$('.share-value',form).forEach(i=>i.classList.toggle('hidden',method==='equal'));
   $('.monthly-option',form).classList.toggle('hidden',form.elements.kind.value!=='bill');
   if(form.elements.kind.value!=='bill')form.elements.monthly.checked=false;
-  const value=Number(form.elements.amount.value.replace(',','.'));
+  const typed=form.elements.amount.value.trim(),amount=oreOf(typed);
   const selected=expenseParticipants(form).sort((a,b)=>a.user_id.localeCompare(b.user_id));
-  let message='',shares=[];
-  if(value>0&&selected.length){
-    const amount=Math.round(value*100);
+  let message=typed&&parseAmount(typed)===null?tr("Enter an amount with at most two decimals."):'',shares=[];
+  if(amount>0&&selected.length){
     if(method==='equal'){const base=Math.floor(amount/selected.length),left=amount-base*selected.length;shares=selected.map((p,i)=>({...p,amount:base+(i<left?1:0)}));}
-    else if(method==='fixed'){shares=selected.map(p=>({...p,amount:Math.round(Number(p.value.replace(',','.'))*100)}));if(shares.reduce((a,b)=>a+b.amount,0)!==amount)message=tr("Shares must equal the total.");}
+    else if(method==='fixed'){shares=selected.map(p=>({...p,amount:oreOf(p.value)}));if(shares.reduce((a,b)=>a+b.amount,0)!==amount)message=tr("Shares must equal the total.");}
     else{const weights=selected.map(p=>Math.round(Number(p.value.replace(',','.'))*100));if(weights.reduce((a,b)=>a+b,0)!==10000)message=tr("Percentages must total 100%.");else{shares=selected.map((p,i)=>({...p,amount:Math.floor(amount*weights[i]/10000),rem:amount*weights[i]%10000}));let left=amount-shares.reduce((a,b)=>a+b.amount,0);[...shares].sort((a,b)=>b.rem-a.rem||a.user_id.localeCompare(b.user_id)).forEach(share=>{if(left-->0)share.amount++;});}}
   }
   $$('.share-amount',form).forEach(output=>{const share=shares.find(p=>p.user_id===output.dataset.user);output.textContent=share&&!message?kr(share.amount):'—';});
-  $('.preview',form).innerHTML=message?`<p class="error">${message}</p>`:`<div class="preview-total"><span>${tr("Total")}</span><strong>${value>0?kr(Math.round(value*100)):kr(0)}</strong></div>`;
+  $('.preview',form).innerHTML=message?`<p class="error">${message}</p>`:`<div class="preview-total"><span>${tr("Total")}</span><strong>${kr(amount)}</strong></div>`;
 }
 
 document.addEventListener('submit',async event=>{
-  const form=event.target;if(!form.dataset.form)return;event.preventDefault();if(switching)return;const error=$('.error',form);error.textContent='';const submit=$('button[type=submit],button:not([type])',form);if(submit)submit.disabled=true;const values=Object.fromEntries(new FormData(form));
-  if(['expense','fund','entry','balance'].includes(form.dataset.form)){
+  const form=event.target;if(!form.dataset.form)return;event.preventDefault();if(form._busy)return;form._busy=true;const error=$('.error',form);error.textContent='';const submit=$('button[type=submit],button:not([type])',form);if(submit)submit.disabled=true;const values=Object.fromEntries(new FormData(form));
+  if(['expense','fund','entry','balance','shopping'].includes(form.dataset.form)||form.dataset.form==='chore'&&!form.dataset.id){
     const signature=JSON.stringify([...new FormData(form)]);
     if(signature!==form._signature){form._signature=signature;form._key=crypto.randomUUID();}
     values.requestId=form._key;
   }
   try{
+    while(switching)await new Promise(done=>setTimeout(done,40)); // A refresh is finishing; wait instead of ignoring the tap.
+    if(!form.isConnected)return;
     const type=form.dataset.form;
     if(type==='auth'){
       const mode=form.dataset.mode;if(mode==='login'){await api('/auth/login',{...values,language:lang});feedback='';await reload();}
@@ -727,8 +795,17 @@ document.addEventListener('submit',async event=>{
     if(type==='reassign')await api(`/h/${household}/chores/${form.dataset.id}/reassign`,values);
     if(type==='shopping'||type==='edit-shopping')await api(`/h/${household}/shopping${type==='edit-shopping'?'/'+form.dataset.id:''}`,{...values,previous:type==='edit-shopping'?{title:values.oldTitle,quantity:values.oldQuantity}:undefined});
     if(type==='receipt'){const file=form.elements.receipt.files[0];if(!file||file.size>5*1024*1024)throw new Error(tr("Select a receipt up to 5 MB."));const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file);});await api(`/h/${household}/expenses/${form.dataset.id}/receipt`,{mime:file.type,data:content});}
-    delete form.dataset.dirty;closeModal();notify(type==='password'?tr("Password changed. Other devices signed out."):type==='email'?tr("Email changed. Sign in with your new address."):type==='invite'?tr("Invitation queued for email delivery."):type==='swap'?tr("Request sent. The chore is still yours until accepted."):tr("Saved."));await reload();
-  }catch(e){error.textContent=e.message;}finally{if(submit)submit.disabled=false;}
+    form._signature=null;
+    if(type==='shopping'){
+      // Anything typed while the item was being saved is the next item.
+      if(form.elements.title.value===values.title&&form.elements.quantity.value===values.quantity){form.reset();delete form.dataset.dirty;}
+      form.elements.title.focus({preventScroll:true});
+    }else delete form.dataset.dirty;
+    closeModal();notify(type==='password'?tr("Password changed. Other devices signed out."):type==='email'?tr("Email changed. Sign in with your new address."):type==='invite'?tr("Invitation queued for email delivery."):type==='swap'?tr("Request sent. The chore is still yours until accepted."):tr("Saved."));await reload();
+  }catch(e){
+    if(!$('#notice button'))$('#notice').replaceChildren(); // An earlier “Saved.” must not sit next to this error.
+    error.textContent=e.message;
+  }finally{form._busy=false;if(submit)submit.disabled=false;}
 });
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button||switching)return;const action=button.dataset.action,record=button.dataset.id;const path=`/h/${household}`;
@@ -762,7 +839,7 @@ document.addEventListener('click',async event=>{
       box.scrollIntoView({block:'start'});return;
     }
     if(['week','week-prev','week-next'].includes(action)){weekOffset=action==='week'?0:weekOffset+(action==='week-prev'?-1:1);week();return;}
-    if(action==='close'){closeModal();return;}
+    if(action==='close'){leaveDialog();return;}
     if(action==='change-password'){modal(tr("Change password"),`<form data-form="password">${field(tr("Current password"),'password','password','','required maxlength="128" autocomplete="current-password"')}${field(tr("New password"),'new_password','password','','required minlength="12" maxlength="128" autocomplete="new-password"')}<p class="fine muted">${tr("Use at least 12 characters. Your other devices are signed out.")}</p><input type="text" name="username" value="${esc(me.user.email)}" autocomplete="username" hidden>${actions(tr("Change password"))}</form>`);return;}
     if(action==='change-email'){modal(tr("Change email"),`<form data-form="email">${field(tr("New email"),'email','email','','required maxlength="254" autocomplete="email" placeholder="name@example.com"')}${field(tr("Password"),'password','password','','required maxlength="128" autocomplete="current-password"')}<p class="fine muted">${tr("Check the address carefully. It becomes your sign-in and password recovery address immediately.")}</p>${actions(tr("Change email"))}</form>`);return;}
     if(action==='verify-address'){await api('/auth/resend',{email:me.user.email});notify(tr("Check your inbox for a verification link."));return;}
@@ -783,7 +860,7 @@ document.addEventListener('click',async event=>{
     }
     if(action==='switch-household'){if(!dirtyGuard())return;closeModal();await reload({target:record,to:'home'});window.scrollTo({top:0,behavior:'instant'});return;}
     if(action==='split-mode'){
-      const form=button.closest('form'),method=button.dataset.method;form.elements.method.value=method;
+      const form=button.closest('form'),method=button.dataset.method;form.dataset.dirty='1';form.elements.method.value=method;
       $$('[data-action="split-mode"]',form).forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
       if(method==='percentage'&&expenseParticipants(form).every(p=>Number(p.value)===0)){const fields=$$('input[name="participant"]:checked',form);fields.forEach((field,i)=>{form.elements['share-'+field.value].value=((Math.floor(10000/fields.length)+(i<10000%fields.length?1:0))/100).toFixed(2);});}
       updatePreview();return;
@@ -824,7 +901,7 @@ document.addEventListener('click',async event=>{
     if(action==='away'){const m=data.members.find(m=>m.id===record);if(m.away_until){button.disabled=true;await api(path+'/away',{user_id:record,until:''});await reload();return;}modal(record===me.user.id?tr("I’m away"):m.name+` ${tr("is away")}`,`<form data-form="away" data-id="${record}">${field(tr("Until and including"),'until','date',day(),`required min="${day()}"`)}<p class="fine muted">${tr("Rotating chores due before then go to the next person.")}</p>${actions()}</form>`);return;}
     if(action==='choose-picture'){
       const field=button.closest('details'),form=button.form;
-      form.elements.picture.value=button.dataset.key;
+      form.dataset.dirty='1';form.elements.picture.value=button.dataset.key;
       $$('[data-key]',field).forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
       refreshPicture(form);
       if(form.dataset.form!=='picture'){field.open=false;$('summary',field).focus();}
@@ -846,9 +923,9 @@ document.addEventListener('click',async event=>{
       closeModal();notify(tr("Chore deleted."));await reload();return;
     }
     if(action==='edit-chore'){choreForm(data.chores.find(c=>c.id===record));return;}
-    if(action==='rotation-mode'){const form=button.closest('form');form.elements.rotation_mode.value=button.dataset.mode;$$('[data-action="rotation-mode"]',form).forEach(b=>b.setAttribute('aria-pressed',String(b===button)));updateRotation();return;}
-    if(action==='rotation-move'){const row=button.closest('.rotation-person'),other=button.dataset.step==='1'?row.nextElementSibling:row.previousElementSibling;if(other?.classList.contains('rotation-person')){if(button.dataset.step==='1')other.after(row);else other.before(row);button.focus();}return;}
-    if(action==='theme'){applyTheme(button.dataset.theme);if($('#dialog').open&&$('#dialog').classList.contains('more-menu'))showMore();else render();return;}
+    if(action==='rotation-mode'){const form=button.closest('form');form.dataset.dirty='1';form.elements.rotation_mode.value=button.dataset.mode;$$('[data-action="rotation-mode"]',form).forEach(b=>b.setAttribute('aria-pressed',String(b===button)));updateRotation();return;}
+    if(action==='rotation-move'){const row=button.closest('.rotation-person'),other=button.dataset.step==='1'?row.nextElementSibling:row.previousElementSibling;if(other?.classList.contains('rotation-person')){button.form.dataset.dirty='1';if(button.dataset.step==='1')other.after(row);else other.before(row);button.focus();}return;}
+    if(action==='theme'){applyTheme(button.dataset.theme);if($('#dialog').open&&$('#dialog').classList.contains('more-menu'))showMore();else $$('[data-action=theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===theme)));return;}
     if(action==='chore-menu'){
       const c=data.chores.find(c=>c.id===record);
       const recurrence=c.repeat_days?everyDays(c.repeat_days)+(c.rotation.length>1?c.rotation_mode==='fair'?` · ${tr("Goes to whoever has done least")}`:` · ${tr("Takes turns")}`:''):'';
@@ -875,7 +952,8 @@ document.addEventListener('click',async event=>{
     if(action==='manage-member'){const m=data.members.find(m=>m.id===record);modal(m.name,`<div class="stack">${btn(m.role==='admin'?tr("Make member"):tr("Make administrator"),'role',`data-id="${record}" data-role="${m.role==='admin'?'member':'admin'}"`)}${btn(tr("Transfer ownership"),'role',`data-id="${record}" data-role="owner"`)}${btn(tr("Remove from household"),'remove-member',`data-id="${record}"`,'danger')}</div>${formError}`);return;}
     if(action==='export'){exportDialog();return;}
     const bill=data?.bills.find(b=>b.id===data.expenses.concat(extraExpenses).find(e=>e.id===record)?.template_id);
-    const destructive={'remove-picture':tr("Remove your picture?"),void:tr("Void this expense? It stays in the history.")+(bill?.active?` ${tr("Future bills continue. Next:")} `+fmt(bill.next_due)+tr('. Use Recurring bills to stop the series.'):''),reject:tr("Reject this repayment? The amount will become unpaid again."),confirm:tr("Confirm you received this repayment?"),leave:tr("Leave this household? Outstanding obligations must be settled first."),revoke:tr("Revoke this invitation?"), 'remove-member':tr("Remove this member from the household?"),'stop-bill':tr("Stop future bills? Existing expenses stay in the ledger."),'clear-shopping':tr("Remove all checked items?"), 'remove-shopping':tr("Remove this shopping item?"),'rule-remove':tr("Remove this house rule?"),'fund-close':tr("Close this fund? Its history stays visible."),'fund-reverse':tr("Reverse this entry? Both entries stay in the history."),'due-waive':tr("Skip this payment? The person will no longer owe it.")};
+    const destructive={'remove-picture':tr("Remove your picture?"),void:tr("Void this expense? It stays in the history.")+(bill?.active?` ${tr("Future bills continue. Next:")} `+fmt(bill.next_due).replace(/\.$/,'')+tr('. Use Recurring bills to stop the series.'):''),reject:tr("Reject this repayment? The amount will become unpaid again."),confirm:tr("Confirm you received this repayment?"),leave:tr("Leave this household? Outstanding obligations must be settled first."),revoke:tr("Revoke this invitation?"), 'remove-member':tr("Remove this member from the household?"),'stop-bill':tr("Stop future bills? Existing expenses stay in the ledger."),'clear-shopping':tr("Remove all checked items?"), 'remove-shopping':tr("Remove this shopping item?"),'rule-remove':tr("Remove this house rule?"),'fund-close':tr("Close this fund? Its history stays visible."),'fund-reverse':tr("Reverse this entry? Both entries stay in the history."),'due-waive':tr("Skip this payment? The person will no longer owe it.")};
+    if(action==='clear-shopping'&&checking)await checking;
     if(destructive[action]&&!confirm(destructive[action]))return;
     if(action==='role'&&button.dataset.role==='owner'&&!confirm(tr("Transfer ownership to this member? You will become an administrator.")))return;
     button.disabled=true;
@@ -883,7 +961,7 @@ document.addEventListener('click',async event=>{
     if(calls[action]){const result=await calls[action]();closeModal();notify(tr("Saved."));await reload();offerUndo(result);}
   }catch(e){if($('#dialog').open&&$('.error',$('#dialog')))$('.error',$('#dialog')).textContent=e.message;else notify(e.message);}finally{button.disabled=false;}
 });
-document.addEventListener('change',async event=>{const el=event.target;if(el.dataset.shopping){if(switching){el.checked=!el.checked;return;}const item=data.shopping.find(s=>s.id===el.dataset.shopping);el.closest('.shopping-item').classList.toggle('done',el.checked);try{const result=await api(`/h/${household}/shopping/${item.id}`,{toggle:true,checked:el.checked});await reload();offerUndo(result);}catch(e){el.checked=!el.checked;el.closest('.shopping-item').classList.toggle('done',el.checked);notify(e.message);}}if(el.closest('form[data-form=expense]'))updatePreview();if(el.closest('form[data-form=chore]'))updateRotation();if(el.name==='contributions')$('.plan',el.form).classList.toggle('hidden',!el.checked);});
+document.addEventListener('change',event=>{const el=event.target;if(el.dataset.shopping)queueCheck(el.dataset.shopping,el.checked);if(el.closest('form[data-form=expense]'))updatePreview();if(el.closest('form[data-form=chore]'))updateRotation();if(el.name==='contributions')$('.plan',el.form).classList.toggle('hidden',!el.checked);});
 document.addEventListener('input',event=>{
   if(event.target.closest('.pay-amount'))updatePay();
 
@@ -894,8 +972,9 @@ document.addEventListener('input',event=>{
   if(event.target.name==='common')$$('.share-value',event.target.form).forEach(i=>i.value=event.target.value);if(event.target.closest('form[data-form=expense]'))updatePreview();});
 window.addEventListener('online',()=>reload({quiet:true}));window.addEventListener('offline',()=>notify(tr("You are offline. Changes need an internet connection.")));
 $('#dialog').addEventListener('close',()=>$('.mobile-more')?.removeAttribute('data-open'));
-$('#dialog').addEventListener('click',event=>{if(event.target!==$('#dialog'))return;const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)closeModal();});
-sheetDismiss($('#dialog'),closeModal);
+$('#dialog').addEventListener('click',event=>{if(event.target!==$('#dialog'))return;const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)leaveDialog();});
+$('#dialog').addEventListener('cancel',event=>{if(event.target!==$('#dialog'))return;event.preventDefault();leaveDialog();});
+sheetDismiss($('#dialog'),leaveDialog);
 setInterval(()=>{if(me&&document.visibilityState==='visible'&&!$('#dialog').open&&!$('input:focus,textarea:focus,select:focus,details[open]'))reload({quiet:true});},20000);
 if('serviceWorker'in navigator){
   let activating=false,controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!controlled){controlled=true;return;}if(activating)return;activating=true;if(draft()){notify(tr("Update ready. Finish your form, then reload."));return;}location.reload();});

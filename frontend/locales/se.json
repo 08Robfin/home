@@ -814,5 +814,10 @@
   "{0} was corrected to {1}: {2}": "{{arg0}} divvojuvvui {{arg1}} – {{arg2}}",
   "{0} {1} the request for {2}.": "{{arg0}} {{arg1}} jearaldaga «{{arg2}}».",
   "{0}{1} {2} {3} · {4}": "{{arg0}}{{arg1}} {{arg2}} {{arg3}} · {{arg4}}",
-  "Invitation only": "Registrere bovdehusain"
+  "Invitation only": "Registrere bovdehusain",
+  "No answer from Home, so the change is not confirmed. Check your connection and try again.": "Home ii vástidan, nu ahte rievdadus ii leat duođaštuvvon. Dárkkis neahttaoktavuođa ja geahččal ođđasit.",
+  "Could not reach Home. Check your connection and try again.": "Ii ožžon oktavuođa Homein. Dárkkis neahttaoktavuođa ja geahččal ođđasit.",
+  "Home is having problems right now. Try again in a moment.": "Homeas leat váttisvuođat dál. Geahččal fas oanehis áiggi geahčen.",
+  "Vipps number (optional)": "Vipps-nummir (eaktodáhtolaš)",
+  "(you)": "(don)"
 }

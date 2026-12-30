@@ -809,5 +809,10 @@
   "{0} was corrected to {1}: {2}": "{{arg0}} was corrected to {{arg1}}: {{arg2}}",
   "{0} {1} the request for {2}.": "{{arg0}} {{arg1}} the request for {{arg2}}.",
   "{0}{1} {2} {3} · {4}": "{{arg0}}{{arg1}} {{arg2}} {{arg3}} · {{arg4}}",
-  "Invitation only": "Register with an invitation"
+  "Invitation only": "Register with an invitation",
+  "No answer from Home, so the change is not confirmed. Check your connection and try again.": "No answer from Home, so the change is not confirmed. Check your connection and try again.",
+  "Could not reach Home. Check your connection and try again.": "Could not reach Home. Check your connection and try again.",
+  "Home is having problems right now. Try again in a moment.": "Home is having problems right now. Try again in a moment.",
+  "Vipps number (optional)": "Vipps number (optional)",
+  "(you)": "(you)"
 }

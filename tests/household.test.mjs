@@ -317,9 +317,10 @@ test('paying part of a total covers the oldest due expense first and leaves the 
 });
 test('Vipps numbers are validated, kept by older clients and visible only inside the household',async t=>{
   const {a,b,z}=await setup(t);await b('/profile',{name:'B',vipps:'+47 912 34 567'});
-  for(const vipps of ['','12345678','9123456','+46 912 34 567','<b>91234567'])await b('/profile',{name:'B',vipps},400);
+  for(const vipps of ['12345678','9123456','+46 912 34 567','<b>91234567'])await b('/profile',{name:'B',vipps},400);
   await b('/profile',{name:'B'});assert.equal((await b('/me')).user.vipps,'91234567');
   assert.equal((await a('/h/h')).members.find(m=>m.id==='b').vipps,'91234567');
+  await b('/profile',{name:'New name',vipps:''});const cleared=(await b('/me')).user;assert.equal(cleared.vipps,null);assert.equal(cleared.name,'New name');await b('/profile',{name:'B',vipps:'91234567'});
   assert.doesNotMatch(JSON.stringify([await z('/h/x'),await z('/me'),await a('/h/h/export')]),/91234567/);
 });
 
@@ -390,4 +391,15 @@ test('one-time cover on a fixed recurring assignment returns to its regular owne
   await b(path+'/accept',{request_id:(await b('/h/h')).chores[0].swap_id});
   await b(path+'/complete',{});
   assert.equal((await a('/h/h')).chores.find(x=>!x.done).assignee,'a');
+});
+test('a repeated request adds a shopping item or chore only once',async t=>{
+  const {db,a,b}=await setup(t),key='retry-after-lost-answer';
+  const item={title:'Milk',quantity:'',requestId:key},first=await a('/h/h/shopping',item);
+  assert.deepEqual(await a('/h/h/shopping',item),first);
+  await a('/h/h/shopping',{...item,title:'Bread'},409);
+  await b('/h/h/shopping',item);await a('/h/h/shopping',{title:'Milk',quantity:''});
+  assert.equal(db.prepare('SELECT count(*) AS n FROM shopping').get().n,3);
+  const chore={title:'Sweep',assignee:'a',due:today(),repeat_days:'0',rotation:[],requestId:'chore-'+key};
+  assert.deepEqual(await a('/h/h/chores',chore),await a('/h/h/chores',chore));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM chores').get().n,1);
 });

@@ -17,9 +17,9 @@
 - [x] Shared fund, house rules, absences and profile pictures.
 - [x] Four interface languages.
 - [x] Configurable email and Web Push reminders with separate schedules.
+- [x] Queued check-offs, preserved drafts, warnings before discarding a form and readable connection errors.
 
 ## Next
-- [ ] Fix confirmed interface errors: lost check-offs on slow connections, lost drafts and unclear error messages.
 - [ ] Undo completed chores and withdraw a payment marked as sent.
 - [ ] Confirm one combined payment with one tap.
 - [ ] Default due dates for new purchases; recurring bills that are easy to find and edit.

@@ -9,7 +9,7 @@ export const illustration=name=>`<div class="illustration" aria-hidden="true">${
 export const fundPicture=f=>`<div class="fund-picture" aria-hidden="true">${f.goal?fundJar(f.balance,f.goal):art('pig')}</div>`;
 // Matches what people write, in Norwegian or English.
 const subjects=[
-  ['roll',/dopapir|toalettpapir|tørkerull|toilet paper|paper towel/],['soap',/såpe|soap|shampoo|sjampo/],['trash',/søppel|søpla|boss|trash|garbage|rubbish|\bbins?\b/],['recycling',/resirk|\bpant|papp|plast|recycl|flaske|bottle/],
+  ['roll',/dopapir|toalettpapir|tørkerull|tørkepapir|kjøkkenrull|kjøkkenpapir|papirhåndkl|toilet paper|paper towel|kitchen roll/],['soap',/såpe|soap|shampoo|sjampo/],['trash',/søppel|søpla|boss|trash|garbage|rubbish|\bbins?\b/],['recycling',/resirk|\bpant|papp|plast|recycl|flaske|bottle/],
   ['washer',/klesvask|vaskemaskin|klær|laundry|washing machine|håndkl/],['bed',/seng|madrass|\bbed\b|mattress|linen/],['dishes',/oppvask|tallerk|dish/],['vacuum',/støvsug|vacuum|hoover/],['window',/vindu|window/],
   ['bath',/\bbad|dusj|toalett|bath|shower|toilet/],['plant',/plante|blomst|hage|plenen|plant|flower|garden|lawn/],['mop',/gulvvask|vask.*gulv|\bmop|floor|scrub/],['broom',/\bfei|kost|trapp|snø|måk|sweep|broom|stairs|snow/],['spray',/tørk|støv|benk|vask|wipe|dust|counter|clean/],
   ['milk',/melk|milk/],['bread',/brød|rundstykke|bread|bagel/],['eggs',/\begg/],['coffee',/kaffe|coffee|\btea?\b/],['apple',/eple|frukt|banan|apple|fruit/],

@@ -12,6 +12,7 @@ The Home web app: an installable PWA in plain browser JavaScript, with no framew
 | `images/` | App icons and Vipps images, served from the site root |
 | `welcome.*` | Public introduction page |
 | `art.js`, `icons.js`, `jar.js`, `pictures.js` | Illustrations, icons and profile pictures |
+| `amount.js` | Reads typed amounts; shared with the server |
 | `qr.js`, `swipe.js` | Vipps QR codes and swiping between pages |
 
 See [architecture](../docs/ARCHITECTURE.md), [design](../docs/DESIGN.md) and [translating](../docs/TRANSLATING.md).

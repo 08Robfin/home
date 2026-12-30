@@ -112,3 +112,12 @@ Chores and payments now have separate lead-day and local-clock-time settings. Th
 The worker now runs independent scheduling, email and push loops. Push checks once per second with three bounded concurrent sends; a stalled email request cannot block it. Mail checks idle queues every second and retains 600 ms pacing when active. Scheduling still checks every 15 seconds. Health requires recent progress from all three loops. Push requests use high urgency to request immediate delivery, and VAPID authorization is reused for one hour as Apple recommends. Neither setting bypasses Focus, connectivity or OS delivery policies. A synthetic timing check reached the mocked provider 948 ms after queueing while email remained deliberately pending; this is not an APNs timing measurement.
 
 Tests cover independent lead/time settings, migration and repeated startup, old-client compatibility, upgrade-day deduplication, distinct push tags and push progress while mail is pending. Run the whole suite before release. See Apple’s [Web Push delivery guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). Review exported screenshot dimensions and full-frame content before publishing; do not accidentally save a transient or partial capture.
+
+## 2026-12-30: saving on unreliable connections
+
+- Shopping check-offs go through `queueCheck()`. They are sent one at a time and shown faded until the server confirms each one. A failed check-off returns to its saved state with an explanation.
+- `paint()` redraws the page around a focused or edited form instead of replacing it, so text, focus and the phone keyboard survive a refresh. Do not go back to replacing all of `#app`.
+- New shopping items and chores also carry a `requestId`, so trying again after a lost answer does not add them twice. Clear the form's signature after a confirmed save; otherwise adding the same item again on purpose is ignored.
+- Every way of dismissing a dialog goes through `leaveDialog()`, which warns before discarding changes. Use `closeModal()` only after a confirmed save or an explicit choice.
+- `request()` and `readJson()` turn network and server failures into readable text. A change without an answer is described as not confirmed, never as saved or as certainly lost.
+- `frontend/amount.js` reads amounts for both the browser and the server. Ambiguous input such as `1.234` is refused.

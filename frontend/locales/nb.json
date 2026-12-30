@@ -809,5 +809,10 @@
   "{0} was corrected to {1}: {2}": "{{arg0}} ble korrigert til {{arg1}} – {{arg2}}",
   "{0} {1} the request for {2}.": "{{arg0}} {{arg1}} forespørselen om «{{arg2}}».",
   "{0}{1} {2} {3} · {4}": "{{arg0}}{{arg1}} {{arg2}} {{arg3}} · {{arg4}}",
-  "Invitation only": "Registrer deg med invitasjon"
+  "Invitation only": "Registrer deg med invitasjon",
+  "No answer from Home, so the change is not confirmed. Check your connection and try again.": "Fikk ikke svar fra Home, så endringen er ikke bekreftet. Sjekk nettet og prøv igjen.",
+  "Could not reach Home. Check your connection and try again.": "Får ikke kontakt med Home. Sjekk nettet og prøv igjen.",
+  "Home is having problems right now. Try again in a moment.": "Home har problemer akkurat nå. Prøv igjen om litt.",
+  "Vipps number (optional)": "Vipps-nummer (valgfritt)",
+  "(you)": "(deg)"
 }

@@ -53,7 +53,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     const ip=req.socket.remoteAddress; // Aggregate at proxy: forwarded headers are never trusted for abuse controls.
     if(path.startsWith('/api/auth/')&&method==='POST')rate('auth-ip:'+ip,60,900000);
     if(path==='/api/auth/register'&&method==='POST') {
-      const address=email(body.email),name=text(body.name,80),vipps=body.vipps===undefined?null:vippsNumber(body.vipps);rate('register:'+address,3); // Older open clients do not send a Vipps number; Home asks for it.
+      const address=email(body.email),name=text(body.name,80),vipps=body.vipps?vippsNumber(body.vipps):null;rate('register:'+address,3);
       const pw=await passwordHash(body.password);
       transaction(db,()=>{if(origin==='https://home.robfin.no'&&!get("SELECT 1 FROM tokens WHERE kind='invite' AND email=? AND expires>?",address,now()))return;
         if(!get('SELECT id FROM users WHERE email=?',address)){const uid=id();run('INSERT INTO users(id,email,name,password,created,vipps,language) VALUES(?,?,?,?,?,?,?)',uid,address,name,pw,now(),vipps,validLanguage(body.language)?body.language:null);issueToken(db,{user:uid,kind:'verify',recipient:address,origin});}});
@@ -98,7 +98,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
         categorySchedules[t]=body[t]===undefined?(body.reminder_time===undefined?u[t]:time):body[t];
         if(!Number.isInteger(categorySchedules[d])||categorySchedules[d]<0||categorySchedules[d]>14||typeof categorySchedules[t]!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(categorySchedules[t]))fail('Choose 0–14 days and a valid reminder time for each category.');
       }
-      const vipps=body.vipps===undefined||body.vipps===null?u.vipps:vippsNumber(body.vipps); // Older open clients do not send it.
+      const vipps=body.vipps===undefined||body.vipps===null?u.vipps:body.vipps===''?null:vippsNumber(body.vipps); // Empty removes it; older open clients do not send it.
       const preference=k=>body[k]===undefined?u[k]:body[k]===true?1:0;
       transaction(db,()=>{
         run('UPDATE users SET name=?,reminders=?,reminder_days=?,reminder_time=?,reminder_zone=?,reminder_chores=?,reminder_payments=?,reminder_overdue=? WHERE id=?',text(body.name,80),body.reminders===true?1:0,days,time,zone,preference('reminder_chores'),preference('reminder_payments'),preference('reminder_overdue'),u.id);
@@ -201,8 +201,8 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       transaction(db,()=>{const target=body.user_id||u.id;member(h,target);if(target!==u.id&&m.role!=='owner')fail('Only the owner can remove members.',403);if(get('SELECT role FROM members WHERE household_id=? AND user_id=?',h,target).role==='owner')fail('Transfer ownership before leaving.');canDepart(h,target);run('UPDATE chores SET swap_to=NULL WHERE household_id=? AND swap_to=?',h,target);cancelEvents(db,target,{household:h});run('DELETE FROM absences WHERE household_id=? AND user_id=?',h,target);run('DELETE FROM members WHERE household_id=? AND user_id=?',h,target);audit(h,u.id,'member.left',target);});return {ok:true};
     }
     if(route==='chores'&&method==='POST') {
-      const c=choreInput(h,body),cid=id();
-      transaction(db,()=>{run('INSERT INTO chores(id,household_id,title,assignee,due,repeat_days,rotation,rotation_mode,turn,created) VALUES(?,?,?,?,?,?,?,?,?,?)',cid,h,c.title,c.assignee,c.due,c.repeat,JSON.stringify(c.rotation),c.mode,c.assignee,now());if(body.picture!==undefined)savePicture(h,'chore',cid,body.picture);audit(h,u.id,'chore.created',cid);tell(h,u,[c.assignee],'chores','chore:'+cid,'chores','You have a new chore.',message`${u.name} gave you ${c.title}, due ${c.due}.`);});return {id:cid};
+      const c=choreInput(h,body);
+      return transaction(db,()=>once(db,h,u.id,route,body,()=>{const cid=id();run('INSERT INTO chores(id,household_id,title,assignee,due,repeat_days,rotation,rotation_mode,turn,created) VALUES(?,?,?,?,?,?,?,?,?,?)',cid,h,c.title,c.assignee,c.due,c.repeat,JSON.stringify(c.rotation),c.mode,c.assignee,now());if(body.picture!==undefined)savePicture(h,'chore',cid,body.picture);audit(h,u.id,'chore.created',cid);tell(h,u,[c.assignee],'chores','chore:'+cid,'chores','You have a new chore.',message`${u.name} gave you ${c.title}, due ${c.due}.`);return {id:cid};}));
     }
     const picture=route.match(/^(chores|expenses)\/([\w-]+)\/picture$/);
     const remove=route.match(/^chores\/([\w-]+)\/delete$/);
@@ -324,7 +324,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
       audit(h,u.id,'rule.'+action,r.id);return {ok:true};
     });
     if(route==='bills/stop'&&method==='POST') {membership(h,u,true);object('bills',h,body.id);run('UPDATE bills SET active=0 WHERE id=?',body.id);audit(h,u.id,'bill.stopped',body.id);return {ok:true};}
-    if(route==='shopping'&&method==='POST'){const sid=id();run('INSERT INTO shopping VALUES(?,?,?,?,0,?,?)',sid,h,text(body.title,160),body.quantity?text(body.quantity,40):'',u.id,now());remember(db,h,body.title.trim(),body.quantity?.trim()||'');audit(h,u.id,'shopping.added',sid);const bucket=Math.floor(now()/600000);tell(h,u,everyone(db,h),'shopping','list:'+h+':'+u.id+':'+bucket,'shopping','Something was added to the shopping list.',message`${u.name} is adding to the shopping list: ${body.title.trim()}`);return {id:sid};}
+    if(route==='shopping'&&method==='POST')return transaction(db,()=>once(db,h,u.id,route,body,()=>{const sid=id();run('INSERT INTO shopping VALUES(?,?,?,?,0,?,?)',sid,h,text(body.title,160),body.quantity?text(body.quantity,40):'',u.id,now());remember(db,h,body.title.trim(),body.quantity?.trim()||'');audit(h,u.id,'shopping.added',sid);const bucket=Math.floor(now()/600000);tell(h,u,everyone(db,h),'shopping','list:'+h+':'+u.id+':'+bucket,'shopping','Something was added to the shopping list.',message`${u.name} is adding to the shopping list: ${body.title.trim()}`);return {id:sid};}));
     if(/^shopping\/[\w-]+$/.test(route)&&['POST','DELETE'].includes(method))return transaction(db,()=>{
       const result=shop(db,h,u,route,body,method);
       audit(h,u.id,body.toggle?'shopping.checked':method==='DELETE'?'shopping.removed':'shopping.updated',id());
@@ -332,7 +332,7 @@ export function createApp({db=openDb(),origin=process.env.APP_ORIGIN||'http://lo
     });
     fail('Not found.',404);
   }
-  const staticFiles={'/entry.js':'entry.js','/welcome.html':'welcome.html','/welcome.js':'welcome.js','/welcome.css':'welcome.css','/i18n.js':'i18n.js','/i18next.js':'i18next.js',...Object.fromEntries(Object.keys(languages).map(code=>['/lang-'+code+'.json','locales/'+code+'.json'])),'/':'index.html','/language.js':'language.js','/app.js':'app.js','/pictures.js':'pictures.js','/art.js':'art.js','/icons.js':'icons.js','/jar.js':'jar.js','/swipe.js':'swipe.js','/qr.js':'qr.js','/vipps-no.png':'images/vipps-no.png','/vipps-pay.png':'images/vipps-pay.png','/styles.css':'styles.css','/icon.svg':'images/icon.svg','/icon-192.png':'images/icon-192.png','/icon-512.png':'images/icon-512.png','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js'};
+  const staticFiles={'/entry.js':'entry.js','/welcome.html':'welcome.html','/welcome.js':'welcome.js','/welcome.css':'welcome.css','/i18n.js':'i18n.js','/i18next.js':'i18next.js',...Object.fromEntries(Object.keys(languages).map(code=>['/lang-'+code+'.json','locales/'+code+'.json'])),'/':'index.html','/language.js':'language.js','/app.js':'app.js','/pictures.js':'pictures.js','/art.js':'art.js','/icons.js':'icons.js','/jar.js':'jar.js','/swipe.js':'swipe.js','/amount.js':'amount.js','/qr.js':'qr.js','/vipps-no.png':'images/vipps-no.png','/vipps-pay.png':'images/vipps-pay.png','/styles.css':'styles.css','/icon.svg':'images/icon.svg','/icon-192.png':'images/icon-192.png','/icon-512.png':'images/icon-512.png','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js'};
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");res.setHeader('Cache-Control','no-store');
     try {

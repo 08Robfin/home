@@ -1,6 +1,7 @@
 import {translate} from './messages.mjs';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import {parseAmount} from '../frontend/amount.js';
 export const id=()=>randomUUID();
 export const now=()=>Date.now();
 export const token=()=>randomBytes(32).toString('base64url');
@@ -14,7 +15,7 @@ export function date(v) { if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)
 export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export function addDays(d,n) { const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }
 export function nextMonth(d,anchorDay=Number(d.slice(8))) { const x=new Date(d+'T12:00:00Z'); x.setUTCDate(1);x.setUTCMonth(x.getUTCMonth()+1); const last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate(); x.setUTCDate(Math.min(anchorDay,last));return x.toISOString().slice(0,10); }
-export function money(v) { if(typeof v!=='string'||!/^\d{1,8}([.,]\d{1,2})?$/.test(v)) fail('Enter an amount with at most two decimals.'); const [a,b='']=v.replace(',','.').split('.'); const n=Number(a)*100+Number(b.padEnd(2,'0')); if(n<=0||n>1000000000) fail('Amount must be between 0.01 and 10,000,000 NOK.'); return n; }
+export function money(v) { const n=parseAmount(v); if(n===null) fail('Enter an amount with at most two decimals.'); if(n<=0||n>1000000000) fail('Amount must be between 0.01 and 10,000,000 NOK.'); return n; }
 export function allocate(amount,participants,method) {
   if(!Array.isArray(participants)||!participants.length||participants.length>50||new Set(participants.map(p=>p.user_id)).size!==participants.length) fail('Select distinct participants.');
   const sorted=[...participants].sort((a,b)=>a.user_id.localeCompare(b.user_id));
