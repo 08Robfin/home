@@ -73,7 +73,7 @@ $('prev').onclick=()=>{page--;show(false)};$('next').onclick=()=>{page++;show(fa
 $('save').onclick=()=>{
   const code=$('lang').value, a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data[code],null,2)+'\\n'],{type:'application/json'}));
-  a.download='lang-'+code+'.json';a.click();pending.delete(code);setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  a.download=code+'.json';a.click();pending.delete(code);setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 };
 window.onbeforeunload=e=>{if(pending.size){e.preventDefault();e.returnValue=true}};
 show();

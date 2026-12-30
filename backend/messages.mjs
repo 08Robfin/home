@@ -3,7 +3,7 @@ import {createTranslator,languages,validLanguage} from '../frontend/i18n.js';
 export {languages,validLanguage};
 
 const resources=Object.fromEntries(Object.keys(languages).map(code=>{
-  const path=new URL('../frontend/lang-'+code+'.json',import.meta.url);
+  const path=new URL('../frontend/locales/'+code+'.json',import.meta.url);
   return [code,{translation:JSON.parse(readFileSync(path,'utf8'))}];
 }));
 const translator=createTranslator(resources,'en');

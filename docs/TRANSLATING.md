@@ -10,7 +10,7 @@
 
 ## Hvis du redigerer JSON direkte
 
-Bruk UTF-8. Bokmål ligger i `frontend/lang-nb.json`, nynorsk i `frontend/lang-nn.json`, engelsk i `frontend/lang-en.json` og nordsamisk i `frontend/lang-se.json`. Engelsk er referansespråket. Endre verdien til høyre og la nøkkelen til venstre stå.
+Bruk UTF-8. Bokmål ligger i `frontend/locales/nb.json`, nynorsk i `frontend/locales/nn.json`, engelsk i `frontend/locales/en.json` og nordsamisk i `frontend/locales/se.json`. Engelsk er referansespråket. Endre verdien til høyre og la nøkkelen til venstre stå.
 
 ```json
 {

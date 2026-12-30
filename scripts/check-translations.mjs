@@ -2,15 +2,15 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 
-const dir=new URL('../frontend/',import.meta.url);
+const dir=new URL('../frontend/locales/',import.meta.url);
 const plural= /_(zero|one|two|few|many|other)$/;
 const variables=text=>[...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m=>m[1]).sort().join(',');
 export function checkTranslations(){
   const errors=[];
-  const files=readdirSync(dir).filter(file=>/^lang-.*\.json$/.test(file));
+  const files=readdirSync(dir).filter(file=>/\.json$/.test(file));
   const catalogs={};
   for(const file of files){
-    const code=file.slice(5,-5);
+    const code=file.slice(0,-5);
     const raw=readFileSync(new URL(file,dir),'utf8');
     const data=JSON.parse(raw);
     const keys=[...raw.matchAll(/("(?:\\.|[^"\\])*")\s*:/g)].map(m=>JSON.parse(m[1]));
@@ -18,7 +18,7 @@ export function checkTranslations(){
     catalogs[code]=data;
   }
   const base=catalogs.en;
-  if(!base)throw Error('Missing lang-en.json');
+  if(!base)throw Error('Missing en.json');
   for(const [code,data] of Object.entries(catalogs)){
     const forms=new Intl.PluralRules(code).resolvedOptions().pluralCategories;
     const required=new Set();

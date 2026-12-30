@@ -8,6 +8,8 @@ The Home web app: an installable PWA in plain browser JavaScript, with no framew
 | `styles.css` | Design tokens, layout, light and dark themes |
 | `sw.js`, `manifest.webmanifest` | App shell cache, push notifications and installation |
 | `language.js`, `i18n.js`, `i18next.js` | Language choice and translation (i18next is vendored) |
+| `locales/` | One translation file per language, served as `/lang-<code>.json` |
+| `images/` | App icons and Vipps images, served from the site root |
 | `welcome.*` | Public introduction page |
 | `art.js`, `icons.js`, `jar.js`, `pictures.js` | Illustrations, icons and profile pictures |
 | `qr.js`, `swipe.js` | Vipps QR codes and swiping between pages |
