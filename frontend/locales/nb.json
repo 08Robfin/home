@@ -439,7 +439,6 @@
   "Replace any earlier invitation and send a new link?": "Erstatte tidligere invitasjon og sende ny lenke?",
   "Replace receipt": "Bytt kvittering",
   "Request origin rejected.": "Forespørselen ble avvist.",
-  "Request sent": "Forespørsel sendt",
   "Request sent. The chore is still yours until accepted.": "Sendt. Oppgaven er din til den andre godtar.",
   "Request too large.": "Forespørselen er for stor.",
   "Requests for you": "Forespørsler til deg",
@@ -834,5 +833,8 @@
   "This bill changed. Open it again.": "Regningen er endret. Åpne den på nytt.",
   "Choose a future date.": "Velg en dato fram i tid.",
   "A recurring bill was changed.": "En fast regning er endret.",
-  "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} endret «{{arg1}}». Din andel er {{arg2}} fra {{arg3}}."
+  "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} endret «{{arg1}}». Din andel er {{arg2}} fra {{arg3}}.",
+  "To settle": "Å gjøre opp",
+  "Not settled": "Ikke gjort opp",
+  "You lose access to this household’s chores, payments and lists.": "Du mister tilgang til husstandens oppgaver, betalinger og lister."
 }

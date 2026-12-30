@@ -130,3 +130,10 @@ Tests cover independent lead/time settings, migration and repeated startup, old-
 - Both tables are separate on purpose: older code inserts into `settlements` by position, so adding columns there would break a rollback.
 - `/bills/:id/edit` changes future occurrences only and refuses to overwrite an edit made by someone else.
 - An open dialog has its own browser history entry. Go through `modal()`, `closeModal()` and `linkPage()` so the phone's Back button keeps closing dialogs without changing page.
+
+## 2026-12-30: layout
+
+- Home shows requests and receipts to confirm first, then chores or payments by the earliest deadline. Set-up prompts come last.
+- Payments has two tabs. “To settle” lists people and amounts; “History” lists every expense, so nothing is shown twice in one view.
+- Use `dots()` for facts separated by “·”. It hides a dot that would otherwise start a line on a narrow phone.
+- Do not put `border-top` on a fieldset: browsers draw it through the legend.

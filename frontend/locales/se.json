@@ -439,7 +439,6 @@
   "Replace any earlier invitation and send a new link?": "Buhttet ovddit bovdehusa ja sáddet ođđa liŋkka?",
   "Replace receipt": "Molsso duođaštusa",
   "Request origin rejected.": "Jearaldat hilgojuvvon.",
-  "Request sent": "Jearaldat sáddejuvvon",
   "Request sent. The chore is still yours until accepted.": "Sáddejuvvon. Bargu lea du dassážii go nubbi dohkkeha.",
   "Request too large.": "Jearaldat lea menddo stuoris.",
   "Requests for you": "Jearaldagat dutnje",
@@ -839,5 +838,8 @@
   "This bill changed. Open it again.": "Rehket lea rievdan. Raba dan ođđasit.",
   "Choose a future date.": "Vállje boahttevaš beaivvi.",
   "A recurring bill was changed.": "Bissovaš rehket lea rievdaduvvon.",
-  "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} rievdadii «{{arg1}}». Du oassi lea {{arg2}}, {{arg3}} rájes."
+  "{0} changed {1}. Your share is {2} from {3}.": "{{arg0}} rievdadii «{{arg1}}». Du oassi lea {{arg2}}, {{arg3}} rájes.",
+  "To settle": "Čielggadit",
+  "Not settled": "Ii čielggaduvvon",
+  "You lose access to this household’s chores, payments and lists.": "Massát beassama dán dálu bargguide, máksimiidda ja listtuide."
 }
