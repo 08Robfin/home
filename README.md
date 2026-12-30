@@ -49,7 +49,7 @@ All screenshots use [synthetic demo households](docs/home/README.md).
 
 Home records payments in Norwegian kroner. It does not hold funds or transfer money. Save your Norwegian mobile number under **Settings → Account** to show it to members of your households when they pay you.
 
-On a phone, the shortcut opens Vipps. The orange **Pay with Vipps** button includes the recipient’s saved number automatically. If no number is saved, choose the recipient in Vipps. On a computer, scan the QR code if the recipient has saved a number. Home generates the code in your browser. Enter the amount yourself and verify the recipient in Vipps. After paying, return to Home, check the amount and tap **I’ve paid**. The recipient confirms what arrived.
+On a phone, the shortcut opens Vipps. The orange **Pay with Vipps** button includes the recipient’s saved number automatically and copies the amount. If no number is saved, choose the recipient in Vipps. On a computer, scan the QR code if the recipient has saved a number. Home generates the code in your browser. Paste or enter the amount and verify the recipient in Vipps. After paying, return to Home, check the amount and tap **I’ve paid**. The recipient confirms what arrived.
 
 Records and receipts are shared with members of the relevant household. Members can export a date range as JSON, including recurring bill details and optional receipt files. Vipps profile numbers stay out of the export. Home needs a connection to load private data and save changes.
 

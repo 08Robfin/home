@@ -684,3 +684,5 @@ html[lang=se] .settings-tabs button{font-size:.8rem;padding-inline:5px}
 .kept-list .brand { margin-bottom: 24px; }
 .kept-list .section { margin: 16px 0; }
 .kept-list > button { width: 100%; }
+.vipps-status { margin: 10px 0 0; text-align: center; font-weight: 600; }
+.vipps-status:empty { display: none; }
