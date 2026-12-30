@@ -2,10 +2,10 @@
 
 Home. is a multi-household utility with private data per household. It should replace scattered messages, payment reminders and chore lists, without making residents feel monitored.
 
-## MVP
+## Core behavior
 | Area | Behavior | Acceptance criteria |
 | --- | --- | --- |
-| Accounts | Anyone can register with email, verify it, create a household or accept an invitation | Unverified users cannot access household data; nonmembers cannot read or change it |
+| Accounts | Register with an invited email address on home.robfin.no (any address when self-hosted), verify it, then create a household or accept an invitation | Unverified users cannot access household data; nonmembers cannot read or change it |
 | Dashboard | My due chores, outstanding payments, next deadlines | Derived from real records; no decorative metrics |
 | Chores | One-off and recurring assignments, rotation, completion, swaps | Weekly rotation is predictable; completion history retained; swaps require acceptance |
 | Payments | Recurring rent and bills, one-off shared purchases, equal/percentage/fixed splits, reimbursements | Shares sum exactly to total; sent and confirmed are distinct; overdue calculated from date |
@@ -18,8 +18,8 @@ Calendar, buffer ledger, maintenance requests, furniture ownership, move-out che
 ## Registration and households
 - Register with email and password; verify email via Resend before creating or joining a household. Support sign-in, password reset and resend verification.
 - Any verified account can create a named household, becoming its owner, or accept an invitation sent to its email. Support multiple memberships and a household switcher; no global household directory.
-- Owners can invite, revoke pending invitations, manage members and transfer ownership. Members can leave; define treatment of outstanding obligations before departure. Invitations expire, are single-use and match the verified recipient email.
-- Proposed roles: owner, admin and member. Exact role capabilities require review. Never expose one household's data to another.
+- Owners can invite, revoke pending invitations, manage members and transfer ownership. Members can leave once their assignments, recurring obligations and balances are settled. Invitations expire, are single-use and match the verified recipient email.
+- Roles are owner, admin and member; [operations](OPERATIONS.md) lists what each can do. Never expose one household's data to another.
 
 ## Shared purchases and expenses
 - Record item, category, amount, currency, date, who paid, included members, optional receipt and note. Examples: sofa, dining table, groceries, electricity.
@@ -30,7 +30,7 @@ Calendar, buffer ledger, maintenance requests, furniture ownership, move-out che
 - Recurring rent and bills remain distinct from purchases already paid by a member. Ownership of furniture is separate from its cost split; optional ownership tracking can come later.
 
 ## Payment rules
-No bank connection or money movement in MVP. A payer marks sent; the designated recipient confirms receipt. Record corrections with actor and timestamp. Use integer øre, NOK, and Europe/Oslo for recurring local deadlines. Do not infer equal rent shares. A ledger is not a bank balance.
+Home has no bank connection and moves no money. A payer marks sent; the designated recipient confirms receipt. Record corrections with actor and timestamp. Use integer øre, NOK, and Europe/Oslo for recurring local deadlines. Do not infer equal rent shares. A ledger is not a bank balance.
 
 ## Success
-All residents can see what they owe and what they need to do without asking in chat. Common actions should take a few taps. Review usefulness after move-in and remove features nobody uses.
+All residents can see what they owe and what they need to do without asking in chat. Common actions should take a few taps. Review usefulness regularly and remove features nobody uses.

@@ -1,7 +1,7 @@
 # Design and UX
 
 ## Direction
-A calm, compact utility. Use the system font stack, neutral surfaces and one restrained accent (proposed forest green). Start with 4/8px spacing increments, 8px control radii, 16px body text and 24–28px page headings. Prefer a flat list with separators over a card for each item. Keep content width readable on desktop; use mobile bottom navigation for Home, Chores, Payments and Shopping. Settings and household switching belong in the header. Use generous 20–24px page gutters, consistent 44px minimum actionable rows, real line icons rather than navigation dots, and aligned monetary values. Avoid artificial phone status bars in conceptual screens.
+A calm, compact utility. Use the system font stack, neutral surfaces and one restrained green accent. Start with 4/8px spacing increments, 8px control radii, 16px body text and 24–28px page headings. Prefer a flat list with separators over a card for each item. Keep content width readable on desktop; use mobile bottom navigation for Home, Chores, Payments and Shopping. Settings and household switching belong in the header. Use generous 20–24px page gutters, consistent 44px minimum actionable rows, real line icons rather than navigation dots, and aligned monetary values. 
 
 ## Key screens
 Home: household switcher, upcoming chores and payments. Payments: clear personal balance, owed-to-you and expense history, with a single add-expense action. Add expense: amount, title, payer, selected participants, split method and exact per-person preview. Registration: email/password, verification state and create-or-join household choice. Do not expose unrelated household data in navigation or search.
@@ -30,7 +30,7 @@ Aim for WCAG 2.2 AA: sufficient contrast, visible keyboard focus, semantic contr
 - [Signs of AI design](https://github.com/febbhav/signs-of-ai-design): informal pattern catalog, not evidence of authorship.
 - [WCAG 2.2](https://www.w3.org/TR/WCAG22/): accessibility standard.
 
-The wireframes are retained as historical proposals. The current README uses captures of the running application with an isolated demo household.
+The README uses captures of the running application with an isolated demo household.
 
 ## Mobile revision — 26 November 2026
 

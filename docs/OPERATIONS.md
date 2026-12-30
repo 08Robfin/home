@@ -24,7 +24,7 @@ To restore: stop `app` and `mail-worker`, preserve the current volume, restore a
 
 ## Updates and rollback
 
-Back up before an update. Build a new image, run tests, and restart only this Compose project. Do not use `docker compose down -v`; that deletes household data. Keep the previous image and database backup when changing the schema. Version 1 initializes a fresh database; subsequent schema changes need explicit migrations. The notification release adds preference columns and push tables without rewriting existing rows; migration is restart-safe. Defaults preserve email opt-in and use 09:00 Europe/Oslo on the due date.
+Deploy only from `main`, and write down which commit is running. Registration on `https://home.robfin.no` requires a pending invitation; this is tied to that exact `APP_ORIGIN` in `backend/server.mjs`. Back up before an update. Build a new image, run tests, and restart only this Compose project. Do not use `docker compose down -v`; that deletes household data. Keep the previous image and database backup when changing the schema. Schema changes need explicit, additive and restart-safe migrations. Defaults preserve email opt-in and use 09:00 Europe/Oslo on the due date.
 
 Inspect `docker compose ps` and the worker's message-status counts for failures. Logs contain generic failure codes; they must not contain credentials, passwords, email bodies or link tokens. A provider accepting a message is distinct from delivery to a recipient's inbox. The automated suite never sends live email.
 
@@ -36,7 +36,7 @@ An explicitly approved live Gmail smoke test on 2026-11-26 confirmed Inbox recei
 - Owners manage roles, transfer ownership and remove members. Admins invite, revoke invitations, rename the household and manage chore assignments and recurring bills. Members manage shared lists, create expenses and complete their own chores.
 - Departure is blocked while the person has unfinished assignments, recurring obligations or unsettled amounts. Owners transfer ownership before leaving. Historical financial records remain for the household.
 - Expenses are immutable after creation; void an unsettled mistake and add a correction. Sent or confirmed repayments prevent voiding. Only the named recipient confirms or rejects a repayment.
-- There is no banking integration, automatic transfer, offline editing, furniture ownership ledger or account/household deletion flow in this release. A server operator must handle deletion and retention requests after resolving shared records. Do not upload signed contracts or bank credentials.
+- There is no banking integration, automatic transfer, offline editing, furniture ownership ledger or account/household deletion flow. A server operator must handle deletion and retention requests after resolving shared records. Do not upload signed contracts or bank credentials.
 - Authentication limits are persistent. Because forwarded IP headers are not trusted, the proxy's authentication limit is shared (60 requests per 15 minutes), with additional per-email limits. This is suitable for a small deployment; review it before larger-scale public promotion.
 - The service worker caches only the static application shell; private API responses and receipts are never cached. An offline shell can open, but requires connectivity to sign in and retrieve data.
 

@@ -11,7 +11,7 @@ Describe the concrete problem and resulting behavior. Keep the scope focused.
 
 ## Integration
 
-- Intended base branch checked against `docs/AI_HANDOFF.md`:
+- Targets `main` and is up to date with it:
 - Migration/compatibility and rollback impact:
 - README and affected docs updated:
 - Diff reviewed for secrets, private records and generated local files:

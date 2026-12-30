@@ -2,19 +2,20 @@
 
 Read this with `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md` and `OPERATIONS.md` before changing code. This is a working application with real residents, not an unimplemented design exercise. Never use production household records as fixtures or screenshots.
 
-## Repository and integration state
+## Repository and release state
 
-The public landing README lives on `main`. The implementation is on `feat/household-app`. PR #1 was closed without merging at the maintainer’s request on 26 November 2026; the deployed app and source branch remain intact. Main has historically contained planning and presentation files rather than the application. Verify branch state before starting; do not reopen the PR or integrate the implementation automatically.
+`main` contains the running application, its tests and its documentation, and is the only source of truth. Branch from updated `main`, target `main` and deploy from `main`. The app was developed on `feat/household-app` until 30 December 2026, when that branch was merged into `main` with its history. Do not base new work on the old branch.
 
-Until the implementation is integrated into main, branch application follow-ups from `feat/household-app` and target that branch. Open a new PR only when the requested work calls for one. Once main contains the implementation, branch from updated main and target main. Do not recreate the app from the concepts on main. Keep shared documentation identical across the two branches while this transitional arrangement exists; resolve documentation conflicts by preserving the current implemented behavior, not an older proposal.
+The server directory is a copy of the source, not a Git checkout. Record the deployed commit at every deployment, and compare the server with `main` before replacing files there.
 
 ## What has been built
 
-- Public email signup, verification, sign-in, reset and recipient-bound invitations. Resend is called by a separate worker through a transactional SQLite outbox. The HTTP app never has the Resend key.
+- Email signup, verification, sign-in, reset and recipient-bound invitations. On home.robfin.no signup requires a pending invitation; self-hosted installations have open signup. Resend is called by a separate worker through a transactional SQLite outbox. The HTTP app never has the Resend key.
 - Private households, custom household switcher, owner/admin/member permissions, invitations and role/ownership management. Departures are blocked by unresolved obligations and assignments.
 - One-off and repeating chores, rotation, completion, assignments and consent-based swaps. The next repeating occurrence is created on completion; unfinished work is not silently skipped.
 - Expenses and monthly bill templates; exact equal, percentage and fixed splits; immutable ledger records, private receipts, partial repayments and recipient confirmation. Home does not move money.
-- Shared shopping list; account preferences, household exports and activity history.
+- Shared shopping list, shared fund with contributions, house rules, absences and profile pictures; account preferences, household exports and activity history.
+- Bokmål, Nynorsk, English and Northern Sámi, with Bokmål as the default. Nynorsk and Northern Sámi await language review.
 - Mobile-first interface, desktop sidebar, light/dark/system appearance, installable shell and opt-in reminders by email and Web Push.
 - Dedicated Docker Compose project, HTTPS via an existing Nginx Proxy Manager network, restricted containers, online SQLite backups and documented recovery. Operator addresses, SSH credentials and private configuration belong outside this repository.
 
@@ -39,7 +40,7 @@ There are no runtime npm dependencies or build step. Use Node 24+. Do not casual
 
 ## Design decisions learned through iteration
 
-The user wants a useful phone app with clear hierarchy, little copy and generous but purposeful spacing. The original concepts are design references, not proof of implemented functionality. Replace them in current presentation with real captures from an isolated demo household.
+The user wants a useful phone app with clear hierarchy, little copy and generous but purposeful spacing. Use real captures from an isolated demo household in presentation material.
 
 - Use grouped list surfaces, dividers and a consistent left edge. Keep titles, amounts and actions on stable columns. Avoid nested cards, decorative gradients, motivational copy and long metadata strings.
 - Keep secondary chore/shopping actions behind a three-dot button. Completion remains directly accessible. Expense details expand when needed; the split preview shows each participant's amount before saving.
@@ -110,4 +111,4 @@ Chores and payments now have separate lead-day and local-clock-time settings. Th
 
 The worker now runs independent scheduling, email and push loops. Push checks once per second with three bounded concurrent sends; a stalled email request cannot block it. Mail checks idle queues every second and retains 600 ms pacing when active. Scheduling still checks every 15 seconds. Health requires recent progress from all three loops. Push requests use high urgency to request immediate delivery, and VAPID authorization is reused for one hour as Apple recommends. Neither setting bypasses Focus, connectivity or OS delivery policies. A synthetic timing check reached the mocked provider 948 ms after queueing while email remained deliberately pending; this is not an APNs timing measurement.
 
-Tests cover independent lead/time settings, migration and repeated startup, old-client compatibility, upgrade-day deduplication, distinct push tags and push progress while mail is pending. There are 32 isolated checks. See Apple’s [Web Push delivery guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). Review exported screenshot dimensions and full-frame content before publishing; do not accidentally save a transient or partial capture.
+Tests cover independent lead/time settings, migration and repeated startup, old-client compatibility, upgrade-day deduplication, distinct push tags and push progress while mail is pending. Run the whole suite before release. See Apple’s [Web Push delivery guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). Review exported screenshot dimensions and full-frame content before publishing; do not accidentally save a transient or partial capture.

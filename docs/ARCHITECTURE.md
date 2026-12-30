@@ -1,6 +1,6 @@
 # Architecture
 
-The first working release uses Node.js 24, its built-in SQLite driver and a buildless browser application. The earlier React/PocketBase stack was a proposal; implementation uses the standard runtime to keep this small self-hosted service deployable without third-party runtime packages.
+Home uses Node.js 24, its built-in SQLite driver and a buildless browser application. It relies on the standard runtime so this small self-hosted service can be deployed without third-party runtime packages.
 
 ## Request and email paths
 
@@ -14,7 +14,7 @@ The app and worker share a dedicated persistent SQLite volume, with WAL, foreign
 
 Passwords use scrypt with independent random salts. Session cookies contain random opaque tokens; only their SHA-256 hashes are stored in the database. Cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments. Password resets revoke all existing sessions. Verification, reset and invitation tokens are random, hashed, expiring and single use. URL fragments keep email link tokens out of proxy request URLs.
 
-Mutation requests require the configured Origin, a custom request header and JSON content. Rate limits persist in SQLite. Household access is checked server-side before each read, mutation, export or receipt download. Participant references and chore assignees must belong to the same household. Verification is required before creating or joining a household. Invitations match the verified account's email.
+Mutation requests require the configured Origin, a custom request header and JSON content. Rate limits persist in SQLite. Household access is checked server-side before each read, mutation, export or receipt download. Participant references and chore assignees must belong to the same household. Registration at the hosted origin, home.robfin.no, is accepted only for addresses with a pending invitation; the response is the same either way, so it does not reveal who is invited. Other origins have open registration. Verification is required before creating or joining a household. Invitations match the verified account's email.
 
 Owners manage roles, transfer ownership and remove members. Administrators manage invitations, household naming, assignments and recurring bills. Shared expense creation and shopping are available to members. Only an expense author or administrator can void a record or replace its receipt; only its recipient can confirm or reject repayments.
 

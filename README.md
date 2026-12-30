@@ -7,11 +7,11 @@
 
 ## Languages
 
-Choose Bokmål, Nynorsk, English or Northern Sámi under Settings → Account. Nynorsk and Northern Sámi are awaiting language review. [Contribute translations](https://github.com/08Robfin/home/blob/feat/household-app/docs/TRANSLATING.md).
+Choose Bokmål, Nynorsk, English or Northern Sámi under Settings → Account. Nynorsk and Northern Sámi are awaiting language review. [Contribute translations](docs/TRANSLATING.md).
 
 ## Move in
 
-Sign in with your preview account, or follow an invitation and verify your email. Public registration will open later. If someone invited you, sign in with the address they used and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
+Home is live. Creating an account on [home.robfin.no](https://home.robfin.no/) requires an invitation from someone who already uses it. Follow the link in the invitation, register with the address it was sent to and verify your email. Already have an account? Sign in with that address and choose **Join household**. You can open Home on another device without reopening the email. If you see no households, check the address on screen and choose **Refresh invitations** or **Switch account**.
 
 Already in a household? Tap its name to find invitations or switch homes. Owners and admins can open **Invite & manage invitations** to check status, resend an invitation or revoke it.
 
@@ -63,16 +63,18 @@ Forgot your password? Choose **Forgot password?** on the sign-in screen. The lin
 
 ## Install on your phone
 
+Home is an installable web app (PWA) with its own icon and push notifications. The app shell opens without a connection, but your household data needs one.
+
 On iPhone, use Safari → Share → Add to Home Screen. Keep **Open as Web App** enabled if shown. On Android, choose **Install app** or **Add to Home screen** in the browser menu.
 
 Choose light, dark or system appearance. Under **Settings → Notifications**, set separate schedules for chores and payments. Devices with push enabled receive updates for chores, expenses, the fund, shopping and house rules by default. Turn categories off individually. Notification text hides names and amounts unless you enable details. Delivery and badge support depend on the device. [iPhone checklist](docs/SAFARI.md)
 
 ## Running Home yourself
 
-The [application branch](https://github.com/08Robfin/home/tree/feat/household-app) contains the app, worker and tests. It incorporates changes from PRs #2, #3 and #4. Self-hosted installations support registration. The hosted preview requires an invitation to create a new account.
+This repository contains the app, worker and tests. Self-hosted installations have open registration. The hosted version at home.robfin.no requires an invitation to create a new account.
 
 ```sh
-git clone --branch feat/household-app https://github.com/08Robfin/home.git
+git clone https://github.com/08Robfin/home.git
 cd home
 node --test tests/*.test.mjs
 node backend/server.mjs

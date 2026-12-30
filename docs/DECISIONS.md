@@ -2,20 +2,18 @@
 
 | Topic | Status | Direction |
 | --- | --- | --- |
-| Repository | Agreed | Private GitHub repository |
-| Current scope | Authorized 2026-11-26 | Implement the planned application and deploy on the user's server |
-| Interface | Agreed | Utility-first, no filler copy or default AI decoration |
-| Platform | Proposed | Installable PWA |
-| Stack | Implemented 2026-11-26 | Node.js 24, built-in SQLite, buildless browser JavaScript; no runtime npm dependencies |
-| Hosting | Implemented 2026-11-26 | Separate Docker Compose project behind existing Nginx Proxy Manager and HTTPS |
-| Brand | Proposed | Home. with simple house mark and neutral palette |
-| Language | Open | English or Norwegian interface |
-| Registration | Required | Public email registration, verification through Resend |
-| Households | Required | Any verified user can create a household and invite others; private tenant data |
-| Expenses | Required | Shared purchases and equal, percentage or fixed splits |
-| Permissions | Open | Confirm owner/admin/member capabilities and departure rules |
-| Reminders | Implemented 2026-11-26 | Opt-in daily email and per-device push; categories, 0–14 day lead, local time/zone and optional overdue reminders |
-| Payment shares | Open | Confirm actual amounts, deadlines and recipients |
+| Repository | In use | GitHub; `main` is the only source of truth |
+| Interface | In use | Utility-first, no filler copy or default AI decoration |
+| Platform | In use | Installable PWA with Web Push; private data requires a connection |
+| Stack | In use | Node.js 24, built-in SQLite, buildless browser JavaScript; no runtime npm dependencies |
+| Hosting | In use | Separate Docker Compose project behind Nginx Proxy Manager and HTTPS |
+| Brand | In use | Home. with a simple house mark |
+| Language | In use | Bokmål (default), Nynorsk, English and Northern Sámi |
+| Registration | In use | Invitation required on home.robfin.no; open on self-hosted installations; email verified through Resend |
+| Households | In use | Verified users can create households and invite others; data is private to each household |
+| Expenses | In use | Shared purchases with equal, percentage or fixed splits |
+| Permissions | In use | Owner, admin and member, as described in OPERATIONS.md |
+| Reminders | In use | Opt-in daily email and per-device push with separate chore and payment schedules |
 
 Record new decisions with date, participants, context, alternatives and rationale. Do not silently change agreed decisions.
 
@@ -32,3 +30,7 @@ The user requested configurable email timing, push notifications, Safari Home Sc
 ## 2026-11-26: category schedules and push latency
 
 At the user’s request, chore and payment reminders have independent lead days and clock times. Existing shared choices migrate into both categories without being reset. Separate event keys/tags retain independent delivery. Push and email processing now run independently in the existing worker, using one-second queue checks and bounded push concurrency; push requests high urgency and reuses VAPID authorization for an hour. No new dependency, service or credential was introduced. Provider and device delays remain outside the app’s control.
+
+## 2026-12-30: one branch
+
+The maintainer decided that `main` holds the running application and is the only source of truth. `feat/household-app` was merged with its history, and new work and deployments start from `main`. The safeguards for unreliable connections (request IDs, the offline block, change checks and server-confirmed saving) are deliberate and stay.
